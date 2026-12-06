@@ -1,6 +1,7 @@
 package com.blorbee.liftlines;
 
 import com.blorbee.liftlines.ponder.CLLPonderPlugin;
+import com.blorbee.liftlines.registry.CLLPartialModels;
 import net.createmod.ponder.foundation.PonderIndex;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -16,6 +17,7 @@ import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 public class CreateLiftLinesClient {
     public CreateLiftLinesClient(ModContainer container) {
         container.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
+        CLLPartialModels.register();
     }
 
     @SubscribeEvent

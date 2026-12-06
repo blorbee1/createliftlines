@@ -2,6 +2,10 @@ package com.blorbee.liftlines;
 
 import com.blorbee.liftlines.config.ServerConfig;
 import com.blorbee.liftlines.data.CLLDatagen;
+import com.blorbee.liftlines.registry.CLLItems;
+import com.blorbee.liftlines.registry.CLLBlocks;
+import com.blorbee.liftlines.registry.CLLBlockEntityTypes;
+import com.blorbee.liftlines.registry.CLLCreativeTab;
 import com.mojang.logging.LogUtils;
 import com.simibubi.create.foundation.data.CreateRegistrate;
 import com.simibubi.create.foundation.item.ItemDescription;
@@ -32,6 +36,11 @@ public class CreateLiftLines {
 
     public CreateLiftLines(IEventBus modEventBus, ModContainer modContainer) {
         REGISTRATE.registerEventListeners(modEventBus);
+
+        CLLBlocks.register();
+        CLLBlockEntityTypes.register();
+        CLLItems.register();
+        CLLCreativeTab.registerAeronauticsSections();
 
         modEventBus.addListener(EventPriority.HIGHEST, CLLDatagen::gatherData);
 

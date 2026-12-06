@@ -1,0 +1,122 @@
+package com.blorbee.liftlines.content.cable_wheel;
+
+import com.blorbee.liftlines.content.cable.CableWheel;
+import com.blorbee.liftlines.registry.CLLBlockEntityTypes;
+import com.blorbee.liftlines.registry.CLLBlocks;
+import com.simibubi.create.content.kinetics.base.RotatedPillarKineticBlock;
+import com.simibubi.create.foundation.block.IBE;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.state.BlockState;
+import org.jetbrains.annotations.NotNull;
+
+public class CableWheelBlock extends RotatedPillarKineticBlock implements IBE<CableWheelBlockEntity>, CableWheel {
+    public CableWheelBlock(Properties properties) {
+        super(properties);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        Level level = context.getLevel();
+        BlockPos pos = context.getClickedPos();
+        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
+            if (x == 0 && z == 0)
+                continue;
+            if (!level.getBlockState(pos.offset(x, 0, z)).canBeReplaced())
+                return null;
+        }
+        return defaultBlockState().setValue(AXIS, Direction.Axis.Y);
+    }
+
+    @Override
+    public @NotNull BlockState rotate(BlockState state, Rotation rotation) {
+        return state;
+    }
+    @Override
+    public InteractionResult onWrenched(BlockState state, UseOnContext context) {
+        return InteractionResult.PASS;
+    }
+    @Override
+    public boolean hasShaftTowards(LevelReader level, BlockPos pos, BlockState state, Direction face) {
+        return face.getAxis() == Direction.Axis.Y;
+    }
+    @Override
+    public Direction.Axis getRotationAxis(BlockState state) {
+        return Direction.Axis.Y;
+    }
+    @Override
+    public boolean canConnectCable(Level level, BlockPos pos, BlockState state) {
+        return state.getValue(AXIS) == Direction.Axis.Y;
+    }
+
+    @Override
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving) {
+        super.onPlace(state, level, pos, oldState, moving);
+        if (!level.isClientSide && !oldState.is(state.getBlock()))
+            level.scheduleTick(pos, this, 1);
+    }
+
+    @Override
+    public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        for (int x = -1; x <= 1; x++) {
+            for (int z = -1; z <= 1; z++) {
+                if (x == 0 && z == 0)
+                    continue;
+
+                BlockPos partPos = pos.offset(x, 0, z);
+                BlockState part = CLLBlocks.CABLE_WHEEL_PART.getDefaultState()
+                    .setValue(CableWheelPartBlock.OFFSET_X, x + 1)
+                    .setValue(CableWheelPartBlock.OFFSET_Z, z + 1);
+
+                if (level.getBlockState(partPos).equals(part))
+                    continue;
+
+                if (!level.getBlockState(partPos).canBeReplaced()) {
+                    level.destroyBlock(pos, true);
+                    return;
+                }
+                level.setBlockAndUpdate(partPos, part);
+            }
+        }
+    }
+
+    @Override
+    public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof CableWheelBlockEntity wheel)
+            wheel.disconnect();
+        super.onRemove(state, level, pos, newState, moving);
+
+        if (!level.isClientSide && !state.is(newState.getBlock())) {
+            for (int x = -1; x <= 1; x++) {
+                for (int z = -1; z <= 1; z++) {
+                    if (x == 0 && z == 0)
+                        continue;
+
+                    BlockPos partPos = pos.offset(x, 0, z);
+                    BlockState part = level.getBlockState(partPos);
+                    if (part.getBlock() instanceof CableWheelPartBlock && CableWheelPartBlock.getWheelPos(partPos, part).equals(pos))
+                        level.removeBlock(partPos, false);
+                }
+            }
+        }
+    }
+
+    @Override
+    public Class<CableWheelBlockEntity> getBlockEntityClass() {
+        return CableWheelBlockEntity.class;
+    }
+
+    @Override
+    public BlockEntityType<? extends CableWheelBlockEntity> getBlockEntityType() {
+        return CLLBlockEntityTypes.CABLE_WHEEL.get();
+    }
+}

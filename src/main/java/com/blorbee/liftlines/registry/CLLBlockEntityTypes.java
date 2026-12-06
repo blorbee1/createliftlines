@@ -1,0 +1,18 @@
+package com.blorbee.liftlines.registry;
+
+import com.blorbee.liftlines.content.cable_wheel.CableWheelBlockEntity;
+import com.blorbee.liftlines.content.cable_wheel.CableWheelRenderer;
+import com.tterrag.registrate.util.entry.BlockEntityEntry;
+
+import static com.blorbee.liftlines.CreateLiftLines.REGISTRATE;
+
+public final class CLLBlockEntityTypes {
+    public static final BlockEntityEntry<CableWheelBlockEntity> CABLE_WHEEL = REGISTRATE
+        .blockEntity("cable_wheel", CableWheelBlockEntity::new)
+        .validBlocks(CLLBlocks.CABLE_WHEEL)
+        .renderer(() -> CableWheelRenderer::new)
+        .register();
+
+    public static void register() {}
+}
+

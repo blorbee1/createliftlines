@@ -1,0 +1,14 @@
+{
+    "loader": "neoforge:obj",
+    "parent": "create:block/large_wheels",
+    "model": "liftlines:models/block/cable_wheel/cable_wheel.obj",
+    "textures": {
+        "0": "create:block/cogwheel_axis",
+        "3": "create:block/axis_top",
+        "5": "block/spruce_planks",
+        "6": "block/stripped_spruce_log_top",
+        "particle": "block/stripped_spruce_log_top"
+    },
+    "flip_v": true,
+    "ambient_occlusion": true
+}
