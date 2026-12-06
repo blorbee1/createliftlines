@@ -1,3 +1,19 @@
+# License Overview
+
+## Assets License (All Rights Reserved)
+
+All Rights Reserved
+Copyright (c) 2026 blorbee
+
+This license applies to any files under the following directories:
+- ./src/main/resources/assets/
+
+---
+
+## Code License (MIT)
+
+All other files are licensed under the MIT License:
+
 MIT License
 
 Copyright (c) 2026 blorbee
