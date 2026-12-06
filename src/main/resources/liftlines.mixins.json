@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8.5",
+  "package": "com.blorbee.liftlines.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "refmap": "liftlines.refmap.json",
+  "mixins": [
+
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
