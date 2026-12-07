@@ -84,9 +84,11 @@ public final class CLLBlocks {
             .initialProperties(SharedProperties::stone)
             .properties(BlockBehaviour.Properties::noCollission)
             .transform(TagGen.pickaxeOnly())
-            .blockstate((c, p) -> p.simpleBlock(c.get(), p.models().getExistingFile(p.mcLoc("block/grass_block"))))
+            .blockstate((c, p) ->
+                p.simpleBlock(c.get(), p.models().getExistingFile(p.mcLoc("block/grass_block"))))
             .lang("Tower Sheave")
-            .item().model((c, p) -> p.withExistingParent(c.getName(), p.mcLoc("block/grass_block"))).build()
+            .item().model((c, p) ->
+                p.withExistingParent(c.getName(), p.mcLoc("block/grass_block"))).build()
             .register();
 
     public static void register() {}

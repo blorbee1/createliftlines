@@ -37,11 +37,15 @@ public class CableItem extends Item {
         CompoundTag data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         if (!data.contains(SELECTION))
             return null;
+
         CompoundTag route = data.getCompound(SELECTION);
         if (!level.dimension().location().toString().equals(route.getString("dimension")))
             return null;
+
         List<BlockPos> sheaves = new ArrayList<>();
-        for (long pos : route.getLongArray("sheaves")) sheaves.add(BlockPos.of(pos));
+        for (long pos : route.getLongArray("sheaves"))
+            sheaves.add(BlockPos.of(pos));
+
         return new Selection(BlockPos.of(route.getLong("pos")), sheaves);
     }
 
@@ -50,10 +54,12 @@ public class CableItem extends Item {
         ItemStack stack = player.getItemInHand(hand);
         if (!player.isShiftKeyDown() || selection(stack, level) == null)
             return InteractionResultHolder.pass(stack);
+
         if (!level.isClientSide) {
             clearSelection(stack);
             player.displayClientMessage(Component.translatable("liftlines.cable.selection_cleared").withStyle(ChatFormatting.WHITE), true);
         }
+
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
 
@@ -63,6 +69,7 @@ public class CableItem extends Item {
         BlockPos pos = context.getClickedPos();
         if (level.getBlockState(pos).getBlock() instanceof CableWheelPartBlock)
             pos = CableWheelPartBlock.getWheelPos(pos, level.getBlockState(pos));
+
         boolean wheel = CableWheel.canConnect(level, pos);
         boolean sheave = level.getBlockState(pos).getBlock() instanceof TowerSheaveBlock;
         if (!wheel && !sheave)
@@ -77,26 +84,33 @@ public class CableItem extends Item {
             message(player, "liftlines.cable.error.sublevel_unsupported");
             return InteractionResult.CONSUME;
         }
+
         if (selected == null) {
             if (!wheel || !(level.getBlockEntity(pos) instanceof CableWheelBlockEntity first) || first.isLinked()) {
                 message(player, "liftlines.cable.select_first_wheel");
                 return InteractionResult.CONSUME;
             }
+
             writeSelection(stack, level, pos, List.of());
             message(player, "liftlines.cable.first_wheel");
             return InteractionResult.CONSUME;
         }
+
         if (!level.isLoaded(selected.first()) || !(level.getBlockEntity(selected.first()) instanceof CableWheelBlockEntity first) || first.isLinked()) {
             clearSelection(stack);
             message(player, "liftlines.cable.first_unavailable");
             return InteractionResult.CONSUME;
         }
+
         if (sheave) {
             List<CableRoute.Pair> existing = CableRoute.validate(level, selected.first(), selected.sheaves(), null);
-            if (existing != null)
-                for (CableRoute.Pair pair : existing)
+            if (existing != null) {
+                for (CableRoute.Pair pair : existing) {
                     if (pair.left().equals(pos) || pair.right().equals(pos))
                         return InteractionResult.CONSUME;
+                }
+            }
+
             List<BlockPos> next = new ArrayList<>(selected.sheaves());
             next.add(pos.immutable());
             CableRoute.Validation validation = CableRoute.validateDetailed(level, selected.first(), next, null);
@@ -104,10 +118,12 @@ public class CableItem extends Item {
                 message(player, validation.failure().key);
                 return InteractionResult.CONSUME;
             }
+
             writeSelection(stack, level, selected.first(), next);
             message(player, "liftlines.cable.sheave_added");
             return InteractionResult.CONSUME;
         }
+
         if (pos.equals(selected.first())) {
             message(player, "liftlines.cable.error.same_wheel");
             return InteractionResult.CONSUME;
@@ -120,20 +136,26 @@ public class CableItem extends Item {
             message(player, "liftlines.cable.error.speed_conflict");
             return InteractionResult.CONSUME;
         }
+
         CableRoute.Validation validation = CableRoute.validateDetailed(level, selected.first(), selected.sheaves(), pos);
         if (!validation.valid()) {
             message(player, validation.failure().key);
             return InteractionResult.CONSUME;
         }
-        if (selected.sheaves().isEmpty() && Math.hypot(pos.getX() - selected.first().getX(), pos.getZ() - selected.first().getZ())
-            < CableWheelBlockEntity.CABLE_RADIUS * 2 + CableWheelBlockEntity.GUIDE_LENGTH * 2) {
+
+        if (selected.sheaves().isEmpty() &&
+            Math.hypot(pos.getX() - selected.first().getX(), pos.getZ() - selected.first().getZ())
+                < CableWheelBlockEntity.CABLE_RADIUS * 2 + CableWheelBlockEntity.GUIDE_LENGTH * 2) {
             message(player, "liftlines.cable.error.wheels_too_close");
             return InteractionResult.CONSUME;
         }
+
         if (player == null)
             return InteractionResult.CONSUME;
+
         int cost = CableRoute.cableCost(selected.first(), pos, validation.pairs());
         boolean infinite = player.getAbilities().instabuild;
+
         if (!infinite && !ChainConveyorBlockEntity.getChainsFromInventory(player, stack, cost, true)) {
             message(player, "liftlines.cable.error.not_enough_cable");
             return InteractionResult.CONSUME;
@@ -142,10 +164,12 @@ public class CableItem extends Item {
             message(player, "liftlines.cable.invalid_route");
             return InteractionResult.CONSUME;
         }
+
         clearSelection(stack);
         message(player, "liftlines.cable.connected");
         if (!infinite)
             ChainConveyorBlockEntity.getChainsFromInventory(player, stack, cost, false);
+
         return InteractionResult.CONSUME;
     }
 
@@ -167,7 +191,9 @@ public class CableItem extends Item {
     }
 
     private static void message(Player player, String key) {
-        if (player == null) return;
+        if (player == null)
+            return;
+
         boolean error = key.contains(".error.") || key.endsWith("first_unavailable") || key.endsWith("select_first_wheel") || key.endsWith("invalid_route");
         player.displayClientMessage(CableRoute.errorMessage(key).copy().withStyle(error ? ChatFormatting.RED : ChatFormatting.GREEN), true);
     }

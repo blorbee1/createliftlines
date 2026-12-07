@@ -77,8 +77,7 @@ public class FixedGripBlockEntity extends SmartBlockEntity implements BlockEntit
             return;
         if (!server.isLoaded(wheelPos))
             return;
-        if (!(server.getBlockEntity(wheelPos) instanceof CableWheelBlockEntity wheel)
-            || !cableId.equals(wheel.getCableId())) {
+        if (!(server.getBlockEntity(wheelPos) instanceof CableWheelBlockEntity wheel) || !cableId.equals(wheel.getCableId())) {
             detach();
             return;
         }
@@ -102,8 +101,11 @@ public class FixedGripBlockEntity extends SmartBlockEntity implements BlockEntit
         Vector3d target = path.position(distance);
         double mass = Math.max(0, subLevel.getMassTracker().getMass());
 
-        Vec3 anchor = subLevel.logicalPose().transformPosition(new Vec3(
-            worldPosition.getX() + CABLE_ATTACHMENT.x, worldPosition.getY() + CABLE_ATTACHMENT.y, worldPosition.getZ() + CABLE_ATTACHMENT.z));
+        Vec3 anchor = subLevel.logicalPose().transformPosition(
+            new Vec3(worldPosition.getX() + CABLE_ATTACHMENT.x,
+                worldPosition.getY() + CABLE_ATTACHMENT.y,
+                worldPosition.getZ() + CABLE_ATTACHMENT.z
+            ));
         Vector3d tangent = path.position(distance + 0.05).sub(path.position(distance - 0.05));
 
         if (tangent.lengthSquared() > 1e-8)
@@ -115,8 +117,11 @@ public class FixedGripBlockEntity extends SmartBlockEntity implements BlockEntit
         if (settleTicks++ >= 20) {
             if (blocked) {
                 Vector3d travelDirection = new Vector3d(tangent).mul(lastDirection);
-                if (Math.abs(lag) < 0.2 || direction != 0 && direction != lastDirection
-                    || !GripObstruction.isBlocked(server, subLevel, travelDirection)) {
+                if (
+                    Math.abs(lag) < 0.2
+                    || direction != 0 && direction != lastDirection
+                    || !GripObstruction.isBlocked(server, subLevel, travelDirection)
+                ) {
                     blocked = false;
                     lagTicks = 0;
                 }
@@ -131,7 +136,7 @@ public class FixedGripBlockEntity extends SmartBlockEntity implements BlockEntit
         }
 
         wheel.reportGripLoad(this, subLevel.getUniqueId(), new Vector3d(anchor.x, anchor.y, anchor.z), mass, blocked);
-        // Rebuild a constraint that has stopped following the cable in otherwise clear space.
+        // rebuild a constraint that has stopped following the cable in otherwise clear space
         if (!blocked && lagTicks >= 20 && constraint != null && server.getGameTime() - constraintCreated >= 40) {
             clearConstraint();
             lagTicks = 0;
@@ -171,8 +176,8 @@ public class FixedGripBlockEntity extends SmartBlockEntity implements BlockEntit
 
         Vector3d gripAnchor = new Vector3d(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ()).add(CABLE_ATTACHMENT);
         Quaterniond bodyFrame = new Quaterniond(subLevel.logicalPose().orientation()).conjugate();
-        GenericConstraintConfiguration config = new GenericConstraintConfiguration(target, gripAnchor, new Quaterniond(), bodyFrame,
-            EnumSet.of(ConstraintJointAxis.ANGULAR_Y));
+        GenericConstraintConfiguration config = new GenericConstraintConfiguration(target, gripAnchor,
+            new Quaterniond(), bodyFrame, EnumSet.of(ConstraintJointAxis.ANGULAR_Y));
 
         constraint = container.physicsSystem().getPipeline().addConstraint(null, subLevel, config);
         if (constraint == null)

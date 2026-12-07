@@ -30,14 +30,19 @@ public final class CablePath {
 
         Vector3d startCenter = CableRoute.wheelCenter(first);
         Vector3d endCenter = CableRoute.wheelCenter(second);
+
         Vector3d next = sheaves.isEmpty() ? endCenter : sheaves.getFirst().center();
         Vector3d previous = sheaves.isEmpty() ? startCenter : sheaves.getLast().center();
+
         Vector3d startForward = new Vector3d(next.x - startCenter.x, 0, next.z - startCenter.z).normalize();
         Vector3d endForward = new Vector3d(endCenter.x - previous.x, 0, endCenter.z - previous.z).normalize();
+
         Vector3d startSide = new Vector3d(-startForward.z, 0, startForward.x);
         Vector3d endSide = new Vector3d(-endForward.z, 0, endForward.x);
+
         List<Vector3d> startArc = arc(first, startSide, startForward, -1);
         List<Vector3d> endArc = arc(second, endSide, endForward, 1);
+
         List<Vector3d> loop = new ArrayList<>();
         loop.add(startArc.getFirst());
         for (Vector3dc point : left)
