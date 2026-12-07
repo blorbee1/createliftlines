@@ -85,7 +85,7 @@ public class FixedGripBlockEntity extends SmartBlockEntity implements BlockEntit
         if (!wheel.hasActiveSpans() || wheel.getLinkedPos() == null)
             return;
 
-        CablePath path = CablePath.create(wheelPos, wheel.getLinkedPos(), wheel.getLeftPoints(), wheel.getRightPoints());
+        CablePath path = wheel.getCablePath();
         if (path.length() <= 0)
             return;
 
@@ -130,7 +130,12 @@ public class FixedGripBlockEntity extends SmartBlockEntity implements BlockEntit
             }
         }
 
-        wheel.reportGripLoad(this, subLevel.getUniqueId(), target, mass, blocked);
+        wheel.reportGripLoad(this, subLevel.getUniqueId(), new Vector3d(anchor.x, anchor.y, anchor.z), mass, blocked);
+        // Rebuild a constraint that has stopped following the cable in otherwise clear space.
+        if (!blocked && lagTicks >= 20 && constraint != null && server.getGameTime() - constraintCreated >= 40) {
+            clearConstraint();
+            lagTicks = 0;
+        }
         if (constraint != null && !constraint.isValid()) {
             if (server.getGameTime() - constraintCreated < 5)
                 return;
@@ -203,7 +208,7 @@ public class FixedGripBlockEntity extends SmartBlockEntity implements BlockEntit
             if (!wheel.hasActiveSpans() || wheel.getCableId() == null || wheel.getLinkedPos() == null)
                 continue;
 
-            CablePath path = CablePath.create(wheel.getBlockPos(), wheel.getLinkedPos(), wheel.getLeftPoints(), wheel.getRightPoints());
+            CablePath path = wheel.getCablePath();
             if (path.length() <= 0)
                 continue;
 

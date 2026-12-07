@@ -60,7 +60,7 @@ public class CableWheelRenderer extends KineticBlockEntityRenderer<CableWheelBlo
         SuperByteBuffer knot = CachedBuffers.partialFacing(CLLPartialModels.CABLE_KNOT, state, Direction.NORTH);
         double phase = be.getCablePhase() + (be.isCableBlocked() ? 0 : partialTicks * be.getSpeed() * Math.PI / 600 * CableWheelBlockEntity.CABLE_RADIUS);
 
-        List<Vector3d> loop = CablePath.create(be.getBlockPos(), be.getLinkedPos(), left, right).points();
+        List<Vector3d> loop = be.createCablePath(left, right).points();
 
         renderTexturedLoop(be, pose, vertices, loop, phase);
         renderMovingKnots(be, pose, vertices, knot, loop, phase);

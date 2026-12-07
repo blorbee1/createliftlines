@@ -2,6 +2,8 @@ package com.blorbee.liftlines.content.cable_wheel;
 
 import com.blorbee.liftlines.content.cable.CablePhysicsObject;
 import com.blorbee.liftlines.content.cable.CablePath;
+import com.blorbee.liftlines.content.cable.CableRoute;
+import com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlockEntity;
 import com.blorbee.liftlines.content.cable.CableLoopPosition;
 import net.minecraft.ChatFormatting;
 import com.blorbee.liftlines.content.cable.CableLoadDeflection;
@@ -12,6 +14,12 @@ import com.simibubi.create.content.kinetics.base.IRotate;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ItemParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -72,8 +80,9 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
 
     private record GripLoad(UUID carriageId, Vector3d position, double mass, long tick, double travel, boolean blocked) {}
     private final Map<FixedGripBlockEntity, GripLoad> gripLoads = new WeakHashMap<>();
-    private final CableLoadDeflection leftLoad = new CableLoadDeflection();
-    private final CableLoadDeflection rightLoad = new CableLoadDeflection();
+    private final List<CableLoadDeflection> leftLoads = new ArrayList<>();
+    private final List<CableLoadDeflection> rightLoads = new ArrayList<>();
+    private List<CableRoute.Pair> sheaves = List.of();
 
     public void reportGripLoad(FixedGripBlockEntity grip, UUID carriageId, Vector3dc position, double mass, boolean blocked) {
         if (level != null && !level.isClientSide && cableOwner)
@@ -132,8 +141,8 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         other.sendData();
     }
 
-    private CablePhysicsObject left;
-    private CablePhysicsObject right;
+    private final List<CablePhysicsObject> leftSpans = new ArrayList<>();
+    private final List<CablePhysicsObject> rightSpans = new ArrayList<>();
     private List<Vector3d> leftPoints = List.of();
     private List<Vector3d> rightPoints = List.of();
     private List<Vector3d> previousLeftPoints = List.of();
@@ -204,7 +213,8 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         return linkedPos != null;
     }
     public boolean hasActiveSpans() {
-        return left != null && left.isActive() && right != null && right.isActive();
+        return !leftSpans.isEmpty() && leftSpans.stream().allMatch(CablePhysicsObject::isActive)
+            && rightSpans.size() == leftSpans.size() && rightSpans.stream().allMatch(CablePhysicsObject::isActive);
     }
     public boolean ownsCable() {
         return cableOwner;
@@ -218,6 +228,15 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
     }
     public double getCablePhase() {
         return cablePhase;
+    }
+    public List<CableRoute.Pair> getSheaves() {
+        return sheaves;
+    }
+    public CablePath getCablePath() {
+        return createCablePath(leftPoints, rightPoints);
+    }
+    public CablePath createCablePath(List<Vector3d> left, List<Vector3d> right) {
+        return CablePath.create(worldPosition, linkedPos, sheaves, left, right);
     }
     public List<Vector3d> getLeftPoints() {
         return leftPoints;
@@ -268,6 +287,10 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
     }
 
     public boolean connect(CableWheelBlockEntity other, String itemId) {
+        return connect(other, itemId, List.of());
+    }
+
+    public boolean connect(CableWheelBlockEntity other, String itemId, List<BlockPos> selections) {
         if (level == null || level.isClientSide || other == this || other.getLevel() != level || isLinked() || other.isLinked())
             return false;
 
@@ -279,7 +302,8 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
             return false;
 
         double horizontal = Math.hypot(other.worldPosition.getX() - worldPosition.getX(), other.worldPosition.getZ() - worldPosition.getZ());
-        if (horizontal < CABLE_RADIUS * 2 + GUIDE_LENGTH * 2 || worldPosition.distSqr(other.worldPosition) > MAX_DISTANCE * MAX_DISTANCE)
+        List<CableRoute.Pair> route = CableRoute.validate(level, worldPosition, selections, other.worldPosition);
+        if (route == null || route.isEmpty() && (horizontal < CABLE_RADIUS * 2 + GUIDE_LENGTH * 2 || worldPosition.distSqr(other.worldPosition) > MAX_DISTANCE * MAX_DISTANCE))
             return false;
         if (getSpeed() != 0 && other.getSpeed() != 0 && getSpeed() != other.getSpeed())
             return false;
@@ -297,9 +321,15 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
 
         cableOwner = true;
         other.cableOwner = false;
+        sheaves = List.copyOf(route);
+        other.sheaves = List.of();
         other.cableTravel = cableTravel;
         other.cableLoad = cableLoad;
         other.blockedByGrip = false;
+        for (CableRoute.Pair pair : sheaves) {
+            ((TowerSheaveBlockEntity) level.getBlockEntity(pair.left())).claim(worldPosition, cableId);
+            ((TowerSheaveBlockEntity) level.getBlockEntity(pair.right())).claim(worldPosition, cableId);
+        }
 
         setChanged();
         other.setChanged();
@@ -370,29 +400,35 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         if (system == null)
             return;
 
-        if (left == null || right == null || !left.isActive() || !right.isActive()) {
-            stopPhysics();
-            Vector3d a = center(worldPosition);
-            Vector3d b = center(linkedPos);
-
-            Vector3d forward = new Vector3d(b.x - a.x, 0, b.z - a.z).normalize();
-            Vector3d side = new Vector3d(-forward.z, 0, forward.x).mul(CABLE_RADIUS);
-            Vector3d start = new Vector3d(a).fma(GUIDE_LENGTH, forward);
-            Vector3d end = new Vector3d(b).fma(-GUIDE_LENGTH, forward);
-
-            left = new CablePhysicsObject(new Vector3d(start).add(side), new Vector3d(end).add(side), 0);
-            right = new CablePhysicsObject(new Vector3d(start).sub(side), new Vector3d(end).sub(side), 0);
-
-            if (
-                !system.getTicketManager().wouldBeLoaded(level, left) ||
-                !system.getTicketManager().wouldBeLoaded(level, right)
-            ) {
-                left = null; right = null;
+        for (CableRoute.Pair pair : sheaves) {
+            if (!level.isLoaded(pair.left()) || !level.isLoaded(pair.right())) {
+                stopPhysics();
                 return;
             }
+            if (!(level.getBlockState(pair.left()).getBlock() instanceof com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlock)
+                || !(level.getBlockState(pair.right()).getBlock() instanceof com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlock)
+                || !(level.getBlockEntity(pair.left()) instanceof TowerSheaveBlockEntity leftSheave) || !leftSheave.belongsTo(cableId)
+                || !(level.getBlockEntity(pair.right()) instanceof TowerSheaveBlockEntity rightSheave) || !rightSheave.belongsTo(cableId)) {
+                disconnect();
+                return;
+            }
+        }
 
-            system.addObject(left);
-            system.addObject(right);
+        if (!hasActiveSpans()) {
+            stopPhysics();
+            CableRoute.Spans spans = CableRoute.spans(worldPosition, linkedPos, sheaves);
+            for (CableRoute.Span span : spans.left())
+                leftSpans.add(new CablePhysicsObject(span.start(), span.end(), 0));
+            for (CableRoute.Span span : spans.right())
+                rightSpans.add(new CablePhysicsObject(span.start(), span.end(), 0));
+            for (CablePhysicsObject span : leftSpans)
+                if (!system.getTicketManager().wouldBeLoaded(level, span)) { stopPhysics(); return; }
+            for (CablePhysicsObject span : rightSpans)
+                if (!system.getTicketManager().wouldBeLoaded(level, span)) { stopPhysics(); return; }
+            for (CablePhysicsObject span : leftSpans) system.addObject(span);
+            for (CablePhysicsObject span : rightSpans) system.addObject(span);
+            while (leftLoads.size() < leftSpans.size()) leftLoads.add(new CableLoadDeflection());
+            while (rightLoads.size() < rightSpans.size()) rightLoads.add(new CableLoadDeflection());
         }
 
         updateGripState(other);
@@ -404,14 +440,21 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         if (level.getGameTime() % 20 == 0)
             setChanged();
 
-        left.updateFromPhysics();
-        right.updateFromPhysics();
-
         List<CableLoadDeflection.Load> loads = currentGripLoads();
-        leftPoints = leftLoad.apply(copyPoints(left.getPoints()), loads);
-        rightPoints = rightLoad.apply(copyPoints(right.getPoints()), loads);
+        leftPoints = updateSpans(leftSpans, leftLoads, loads);
+        rightPoints = updateSpans(rightSpans, rightLoads, loads);
 
         sendCableSnapshot();
+    }
+
+    private List<Vector3d> updateSpans(List<CablePhysicsObject> spans, List<CableLoadDeflection> deflections, List<CableLoadDeflection.Load> loads) {
+        List<Vector3d> points = new ArrayList<>();
+        for (int i = 0; i < spans.size(); i++) {
+            CablePhysicsObject span = spans.get(i);
+            span.updateFromPhysics();
+            points.addAll(deflections.get(i).apply(copyPoints(span.getPoints()), loads));
+        }
+        return points;
     }
 
     private void sendCableSnapshot() {
@@ -454,13 +497,62 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         if (level != null && !level.isClientSide) {
             SubLevelPhysicsSystem system = SubLevelPhysicsSystem.get(level);
             if (system != null) {
-                if (left != null && left.isActive())
-                    system.removeObject(left);
-                if (right != null && right.isActive())
-                    system.removeObject(right);
+                for (CablePhysicsObject span : leftSpans)
+                    if (span.isActive()) system.removeObject(span);
+                for (CablePhysicsObject span : rightSpans)
+                    if (span.isActive()) system.removeObject(span);
             }
         }
-        left = null; right = null;
+        leftSpans.clear();
+        rightSpans.clear();
+        leftLoads.clear();
+        rightLoads.clear();
+    }
+
+    private void sendCableBreakParticles(ServerLevel server) {
+        if (!cableOwner || linkedPos == null)
+            return;
+        List<Vector3d> left = leftPoints;
+        List<Vector3d> right = rightPoints;
+        if (left.size() < 2 || right.size() < 2) {
+            CableRoute.Spans spans = CableRoute.spans(worldPosition, linkedPos, sheaves);
+            left = new ArrayList<>();
+            right = new ArrayList<>();
+            for (CableRoute.Span span : spans.left()) { left.add(span.start()); left.add(span.end()); }
+            for (CableRoute.Span span : spans.right()) { right.add(span.start()); right.add(span.end()); }
+        }
+        List<Vector3d> points = createCablePath(left, right).points();
+        double length = 0;
+        for (int i = 1; i < points.size(); i++) length += points.get(i).distance(points.get(i - 1));
+        if (length <= 0) return;
+        ResourceLocation itemId = ResourceLocation.tryParse(cableType);
+        var item = itemId == null ? Items.IRON_NUGGET : BuiltInRegistries.ITEM.get(itemId);
+        if (item == Items.AIR) item = Items.IRON_NUGGET;
+        ItemParticleOption particle = new ItemParticleOption(ParticleTypes.ITEM, new ItemStack(item));
+        double spacing = Math.max(1.25, length / 160);
+        double next = 0;
+        double traversed = 0;
+        for (int i = 1; i < points.size(); i++) {
+            Vector3d from = points.get(i - 1);
+            Vector3d delta = new Vector3d(points.get(i)).sub(from);
+            double segment = delta.length();
+            if (segment < 1e-6) continue;
+            while (next <= traversed + segment) {
+                Vector3d point = new Vector3d(from).fma((next - traversed) / segment, delta);
+                server.sendParticles(particle, point.x, point.y, point.z, 2, .04, .04, .04, .02);
+                next += spacing;
+            }
+            traversed += segment;
+        }
+    }
+
+    private void releaseSheaves() {
+        if (level == null || cableId == null)
+            return;
+        for (CableRoute.Pair pair : sheaves) {
+            if (level.isLoaded(pair.left()) && level.getBlockEntity(pair.left()) instanceof TowerSheaveBlockEntity leftSheave) leftSheave.release(cableId);
+            if (level.isLoaded(pair.right()) && level.getBlockEntity(pair.right()) instanceof TowerSheaveBlockEntity rightSheave) rightSheave.release(cableId);
+        }
     }
 
     public void disconnect() {
@@ -468,6 +560,12 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
             return;
 
         BlockPos previous = linkedPos;
+        if (previous != null && level instanceof ServerLevel server) {
+            if (cableOwner) sendCableBreakParticles(server);
+            else if (level.isLoaded(previous) && level.getBlockEntity(previous) instanceof CableWheelBlockEntity owner
+                && owner.ownsCable() && worldPosition.equals(owner.getLinkedPos())) owner.sendCableBreakParticles(server);
+        }
+        releaseSheaves();
         stopPhysics();
         detachKinetics();
 
@@ -481,20 +579,24 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         gripLoads.clear();
         blockedByGrip = false;
         cableLoad = 1;
-        leftLoad.clear();
-        rightLoad.clear();
+        sheaves = List.of();
 
         setChanged();
         sendData();
 
         if (previous != null && level.isLoaded(previous) && level.getBlockEntity(previous) instanceof CableWheelBlockEntity other && worldPosition.equals(other.linkedPos)) {
             other.detachKinetics();
+            other.releaseSheaves();
             other.linkedPos = null;
             other.cableOwner = false;
             other.cableType = "";
             other.cableId = null;
             other.blockedByGrip = false;
             other.cableLoad = 1;
+            other.sheaves = List.of();
+            other.leftPoints = List.of();
+            other.rightPoints = List.of();
+            other.gripLoads.clear();
 
             other.stopPhysics();
             other.setChanged();
@@ -525,6 +627,14 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
             tag.putLong("CableWheel", linkedPos.asLong());
         tag.putBoolean("CableOwner", cableOwner);
         tag.putString("CableType", cableType);
+        ListTag route = new ListTag();
+        for (CableRoute.Pair pair : sheaves) {
+            CompoundTag entry = new CompoundTag();
+            entry.putLong("Left", pair.left().asLong());
+            entry.putLong("Right", pair.right().asLong());
+            route.add(entry);
+        }
+        tag.put("CableSheaves", route);
         tag.putDouble("CablePhase", cablePhase);
         tag.putDouble("CableTravel", cableTravel);
         tag.putBoolean("CableBlocked", blockedByGrip);
@@ -548,6 +658,13 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         linkedPos = tag.contains("CableWheel") ? BlockPos.of(tag.getLong("CableWheel")) : null;
         cableOwner = tag.getBoolean("CableOwner");
         cableType = tag.getString("CableType");
+        ListTag route = tag.getList("CableSheaves", Tag.TAG_COMPOUND);
+        List<CableRoute.Pair> loadedSheaves = new ArrayList<>();
+        for (int i = 0; i < route.size(); i++) {
+            CompoundTag entry = route.getCompound(i);
+            loadedSheaves.add(new CableRoute.Pair(BlockPos.of(entry.getLong("Left")), BlockPos.of(entry.getLong("Right"))));
+        }
+        sheaves = List.copyOf(loadedSheaves);
         cablePhase = tag.getDouble("CablePhase");
         cableTravel = tag.getDouble("CableTravel");
         blockedByGrip = tag.getBoolean("CableBlocked");

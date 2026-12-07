@@ -70,7 +70,7 @@ public class FixedGripItem extends BlockItem {
             if (!wheel.hasActiveSpans() || wheel.getLinkedPos() == null || wheel.getCableId() == null)
                 continue;
 
-            CablePath path = CablePath.create(wheel.getBlockPos(), wheel.getLinkedPos(), wheel.getLeftPoints(), wheel.getRightPoints());
+            CablePath path = wheel.getCablePath();
             List<Vector3d> points = path.points();
             for (int i = 1; i < points.size(); i++) {
                 Vector3d a = points.get(i - 1);

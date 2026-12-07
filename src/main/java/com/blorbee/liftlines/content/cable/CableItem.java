@@ -1,96 +1,162 @@
 package com.blorbee.liftlines.content.cable;
 
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlockEntity;
+import dev.ryanhcode.sable.Sable;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelPartBlock;
+import com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlock;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
+import java.util.ArrayList;
+import java.util.List;
+
 public class CableItem extends Item {
     private static final String SELECTION = "LiftLinesWheel";
 
+    public record Selection(BlockPos first, List<BlockPos> sheaves) {}
+
     public CableItem(Properties properties) {
         super(properties);
+    }
+
+    public static Selection selection(ItemStack stack, Level level) {
+        CompoundTag data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        if (!data.contains(SELECTION))
+            return null;
+        CompoundTag route = data.getCompound(SELECTION);
+        if (!level.dimension().location().toString().equals(route.getString("dimension")))
+            return null;
+        List<BlockPos> sheaves = new ArrayList<>();
+        for (long pos : route.getLongArray("sheaves")) sheaves.add(BlockPos.of(pos));
+        return new Selection(BlockPos.of(route.getLong("pos")), sheaves);
+    }
+
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        ItemStack stack = player.getItemInHand(hand);
+        if (!player.isShiftKeyDown() || selection(stack, level) == null)
+            return InteractionResultHolder.pass(stack);
+        if (!level.isClientSide) {
+            clearSelection(stack);
+            player.displayClientMessage(Component.translatable("liftlines.cable.selection_cleared"), true);
+        }
+        return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
 
     @Override
     public InteractionResult useOn(UseOnContext context) {
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();
-
         if (level.getBlockState(pos).getBlock() instanceof CableWheelPartBlock)
             pos = CableWheelPartBlock.getWheelPos(pos, level.getBlockState(pos));
-        if (!CableWheel.canConnect(level, pos))
+        boolean wheel = CableWheel.canConnect(level, pos);
+        boolean sheave = level.getBlockState(pos).getBlock() instanceof TowerSheaveBlock;
+        if (!wheel && !sheave)
             return InteractionResult.PASS;
         if (level.isClientSide)
             return InteractionResult.SUCCESS;
 
         ItemStack stack = context.getItemInHand();
-        CompoundTag data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
-        String dimension = level.dimension().location().toString();
-
-        if (!data.contains(SELECTION) || !dimension.equals(data.getCompound(SELECTION).getString("dimension"))) {
-            CompoundTag selection = new CompoundTag();
-            selection.putLong("pos", pos.asLong());
-            selection.putString("dimension", dimension);
-
-            data.put(SELECTION, selection);
-            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
-            if (context.getPlayer() != null)
-                context.getPlayer().displayClientMessage(Component.literal("First cable wheel selected."), true);
+        Player player = context.getPlayer();
+        Selection selected = selection(stack, level);
+        if (Sable.HELPER.getContaining(level, pos) != null) {
+            message(player, "liftlines.cable.error.sublevel_unsupported");
             return InteractionResult.CONSUME;
         }
-
-        BlockPos start = BlockPos.of(data.getCompound(SELECTION).getLong("pos"));
-        if (!level.isLoaded(start) || !CableWheel.canConnect(level, start)) {
-            data.remove(SELECTION);
-            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
-
-            if (context.getPlayer() != null)
-                context.getPlayer().displayClientMessage(Component.literal("First wheel is unavailable. Select it again."), true);
+        if (selected == null) {
+            if (!wheel || !(level.getBlockEntity(pos) instanceof CableWheelBlockEntity first) || first.isLinked()) {
+                message(player, "liftlines.cable.select_first_wheel");
+                return InteractionResult.CONSUME;
+            }
+            writeSelection(stack, level, pos, List.of());
+            message(player, "liftlines.cable.first_wheel");
             return InteractionResult.CONSUME;
         }
-
-        if (start.equals(pos)) {
-            if (context.getPlayer() != null)
-                context.getPlayer().displayClientMessage(Component.literal("Select a different wheel."), true);
+        if (!level.isLoaded(selected.first()) || !(level.getBlockEntity(selected.first()) instanceof CableWheelBlockEntity first) || first.isLinked()) {
+            clearSelection(stack);
+            message(player, "liftlines.cable.first_unavailable");
             return InteractionResult.CONSUME;
         }
-
-        if (
-            !(level.getBlockEntity(start) instanceof CableWheelBlockEntity first) ||
-                !(level.getBlockEntity(pos) instanceof CableWheelBlockEntity second) ||
-                !first.connect(second, BuiltInRegistries.ITEM.getKey(this).toString())
-        ) {
-            if (context.getPlayer() != null)
-                context.getPlayer().displayClientMessage(Component.literal("Cannot connect these cable wheels."), true);
+        if (sheave) {
+            List<CableRoute.Pair> existing = CableRoute.validate(level, selected.first(), selected.sheaves(), null);
+            if (existing != null)
+                for (CableRoute.Pair pair : existing)
+                    if (pair.left().equals(pos) || pair.right().equals(pos))
+                        return InteractionResult.CONSUME;
+            List<BlockPos> next = new ArrayList<>(selected.sheaves());
+            next.add(pos.immutable());
+            CableRoute.Validation validation = CableRoute.validateDetailed(level, selected.first(), next, null);
+            if (!validation.valid()) {
+                message(player, validation.failure().key);
+                return InteractionResult.CONSUME;
+            }
+            writeSelection(stack, level, selected.first(), next);
+            message(player, "liftlines.cable.sheave_added");
             return InteractionResult.CONSUME;
         }
-
-        data.remove(SELECTION);
-        if (data.isEmpty())
-            stack.remove(DataComponents.CUSTOM_DATA);
-        else
-            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
-
-        if (context.getPlayer() != null) {
-            context.getPlayer().displayClientMessage(Component.literal("Cable connected."), true);
-            if (!context.getPlayer().getAbilities().instabuild)
-                stack.shrink(1);
+        if (pos.equals(selected.first())) {
+            message(player, "liftlines.cable.error.same_wheel");
+            return InteractionResult.CONSUME;
         }
-
+        if (!(level.getBlockEntity(pos) instanceof CableWheelBlockEntity second) || second.isLinked()) {
+            message(player, "liftlines.cable.error.wheel_in_use");
+            return InteractionResult.CONSUME;
+        }
+        if (first.getSpeed() != 0 && second.getSpeed() != 0 && first.getSpeed() != second.getSpeed()) {
+            message(player, "liftlines.cable.error.speed_conflict");
+            return InteractionResult.CONSUME;
+        }
+        CableRoute.Validation validation = CableRoute.validateDetailed(level, selected.first(), selected.sheaves(), pos);
+        if (!validation.valid()) {
+            message(player, validation.failure().key);
+            return InteractionResult.CONSUME;
+        }
+        if (selected.sheaves().isEmpty() && Math.hypot(pos.getX() - selected.first().getX(), pos.getZ() - selected.first().getZ())
+            < CableWheelBlockEntity.CABLE_RADIUS * 2 + CableWheelBlockEntity.GUIDE_LENGTH * 2) {
+            message(player, "liftlines.cable.error.wheels_too_close");
+            return InteractionResult.CONSUME;
+        }
+        if (!first.connect(second, BuiltInRegistries.ITEM.getKey(this).toString(), selected.sheaves())) {
+            message(player, "liftlines.cable.invalid_route");
+            return InteractionResult.CONSUME;
+        }
+        clearSelection(stack);
+        message(player, "liftlines.cable.connected");
+        if (player != null && !player.getAbilities().instabuild)
+            stack.shrink(1);
         return InteractionResult.CONSUME;
     }
+
+    private static void writeSelection(ItemStack stack, Level level, BlockPos first, List<BlockPos> sheaves) {
+        CompoundTag data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        CompoundTag route = new CompoundTag();
+        route.putString("dimension", level.dimension().location().toString());
+        route.putLong("pos", first.asLong());
+        route.putLongArray("sheaves", sheaves.stream().mapToLong(BlockPos::asLong).toArray());
+        data.put(SELECTION, route);
+        stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
+    }
+
+    private static void clearSelection(ItemStack stack) {
+        CompoundTag data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
+        data.remove(SELECTION);
+        if (data.isEmpty()) stack.remove(DataComponents.CUSTOM_DATA);
+        else stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
+    }
+
+    private static void message(Player player, String key) {
+        if (player != null) player.displayClientMessage(Component.translatable(key), true);
+    }
 }
-
-
-
-

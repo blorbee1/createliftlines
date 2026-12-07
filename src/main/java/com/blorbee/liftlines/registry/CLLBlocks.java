@@ -1,6 +1,7 @@
 package com.blorbee.liftlines.registry;
 
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlock;
+import com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlock;
 import com.blorbee.liftlines.content.fixed_grip.FixedGripBlock;
 import com.blorbee.liftlines.content.fixed_grip.FixedGripItem;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlockItem;
@@ -76,6 +77,16 @@ public final class CLLBlocks {
             .model((c, p) ->
                 p.withExistingParent(c.getName(), p.modLoc("block/fixed_grip_render")))
             .build()
+            .register();
+
+    public static final BlockEntry<TowerSheaveBlock> TOWER_SHEAVE =
+        REGISTRATE.block("tower_sheave", TowerSheaveBlock::new)
+            .initialProperties(SharedProperties::stone)
+            .properties(BlockBehaviour.Properties::noCollission)
+            .transform(TagGen.pickaxeOnly())
+            .blockstate((c, p) -> p.simpleBlock(c.get(), p.models().getExistingFile(p.mcLoc("block/grass_block"))))
+            .lang("Tower Sheave")
+            .item().model((c, p) -> p.withExistingParent(c.getName(), p.mcLoc("block/grass_block"))).build()
             .register();
 
     public static void register() {}

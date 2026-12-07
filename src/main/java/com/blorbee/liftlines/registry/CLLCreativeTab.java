@@ -16,6 +16,7 @@ public final class CLLCreativeTab {
             return;
 
         registerSectionItem(SIMULATED_SECTION, CreateLiftLines.path("cable_wheel"), CLLBlocks.CABLE_WHEEL::asItem);
+        registerSectionItem(SIMULATED_SECTION, CreateLiftLines.path("tower_sheave"), CLLBlocks.TOWER_SHEAVE::asItem);
         registerSectionItem(SIMULATED_SECTION, CreateLiftLines.path("fixed_grip"), CLLBlocks.FIXED_GRIP::asItem);
         registerSectionItem(SIMULATED_SECTION, CreateLiftLines.path("iron_cable"), CLLItems.IRON_CABLE::asItem);
         registerSectionItem(SIMULATED_SECTION, CreateLiftLines.path("reinforced_cable"), CLLItems.REINFORCED_CABLE::asItem);
