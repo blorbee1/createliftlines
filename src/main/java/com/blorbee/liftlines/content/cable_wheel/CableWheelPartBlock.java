@@ -1,6 +1,9 @@
 package com.blorbee.liftlines.content.cable_wheel;
 
 import com.blorbee.liftlines.registry.CLLBlocks;
+import com.blorbee.liftlines.content.cable.CableShearing;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionHand;
 import com.simibubi.create.api.equipment.goggles.IProxyHoveringInformation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
@@ -68,6 +71,11 @@ public class CableWheelPartBlock extends Block implements IProxyHoveringInformat
             }
             return false;
         }
+    }
+
+    @Override
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        return CableShearing.use(level, getWheelPos(pos, state), player, hand, stack);
     }
 
     @Override

@@ -5,6 +5,8 @@ import dev.ryanhcode.sable.Sable;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelPartBlock;
 import com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlock;
 import net.minecraft.core.BlockPos;
+import net.minecraft.ChatFormatting;
+import com.simibubi.create.content.kinetics.chainConveyor.ChainConveyorBlockEntity;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
@@ -50,7 +52,7 @@ public class CableItem extends Item {
             return InteractionResultHolder.pass(stack);
         if (!level.isClientSide) {
             clearSelection(stack);
-            player.displayClientMessage(Component.translatable("liftlines.cable.selection_cleared"), true);
+            player.displayClientMessage(Component.translatable("liftlines.cable.selection_cleared").withStyle(ChatFormatting.WHITE), true);
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
     }
@@ -128,14 +130,22 @@ public class CableItem extends Item {
             message(player, "liftlines.cable.error.wheels_too_close");
             return InteractionResult.CONSUME;
         }
-        if (!first.connect(second, BuiltInRegistries.ITEM.getKey(this).toString(), selected.sheaves())) {
+        if (player == null)
+            return InteractionResult.CONSUME;
+        int cost = CableRoute.cableCost(selected.first(), pos, validation.pairs());
+        boolean infinite = player.getAbilities().instabuild;
+        if (!infinite && !ChainConveyorBlockEntity.getChainsFromInventory(player, stack, cost, true)) {
+            message(player, "liftlines.cable.error.not_enough_cable");
+            return InteractionResult.CONSUME;
+        }
+        if (!first.connect(second, BuiltInRegistries.ITEM.getKey(this).toString(), selected.sheaves(), infinite ? 0 : cost)) {
             message(player, "liftlines.cable.invalid_route");
             return InteractionResult.CONSUME;
         }
         clearSelection(stack);
         message(player, "liftlines.cable.connected");
-        if (player != null && !player.getAbilities().instabuild)
-            stack.shrink(1);
+        if (!infinite)
+            ChainConveyorBlockEntity.getChainsFromInventory(player, stack, cost, false);
         return InteractionResult.CONSUME;
     }
 
@@ -157,6 +167,8 @@ public class CableItem extends Item {
     }
 
     private static void message(Player player, String key) {
-        if (player != null) player.displayClientMessage(Component.translatable(key), true);
+        if (player == null) return;
+        boolean error = key.contains(".error.") || key.endsWith("first_unavailable") || key.endsWith("select_first_wheel") || key.endsWith("invalid_route");
+        player.displayClientMessage(CableRoute.errorMessage(key).copy().withStyle(error ? ChatFormatting.RED : ChatFormatting.GREEN), true);
     }
 }

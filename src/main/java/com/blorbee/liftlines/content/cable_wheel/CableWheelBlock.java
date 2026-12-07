@@ -1,6 +1,12 @@
 package com.blorbee.liftlines.content.cable_wheel;
 
 import com.blorbee.liftlines.content.cable.CableWheel;
+import com.blorbee.liftlines.content.cable.CableShearing;
+import net.minecraft.world.ItemInteractionResult;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.BlockHitResult;
 import com.blorbee.liftlines.registry.CLLBlockEntityTypes;
 import com.blorbee.liftlines.registry.CLLBlocks;
 import com.simibubi.create.content.kinetics.base.RotatedPillarKineticBlock;
@@ -90,9 +96,14 @@ public class CableWheelBlock extends RotatedPillarKineticBlock implements IBE<Ca
     }
 
     @Override
+    protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        return CableShearing.use(level, pos, player, hand, stack);
+    }
+
+    @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
         if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof CableWheelBlockEntity wheel)
-            wheel.disconnect();
+            wheel.disconnect(pos);
         super.onRemove(state, level, pos, newState, moving);
 
         if (!level.isClientSide && !state.is(newState.getBlock())) {

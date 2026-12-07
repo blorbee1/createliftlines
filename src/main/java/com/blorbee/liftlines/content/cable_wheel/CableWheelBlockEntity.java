@@ -20,6 +20,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
@@ -50,7 +51,6 @@ import net.minecraft.world.level.Level;
 public class CableWheelBlockEntity extends KineticBlockEntity {
     public static final double CABLE_RADIUS = 2.10;
     public static final double GUIDE_LENGTH = 0.75;
-    private static final int MAX_DISTANCE = 128;
 
     private static final double REFERENCE_WEIGHT = 12;
     private static final double LOAD_SENSITIVITY = 12;
@@ -60,6 +60,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
     @Nullable private BlockPos linkedPos;
     private boolean cableOwner;
     private String cableType = "";
+    private int cableCost;
     private double cablePhase;
     private double cableTravel;
     private boolean blockedByGrip;
@@ -287,10 +288,14 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
     }
 
     public boolean connect(CableWheelBlockEntity other, String itemId) {
-        return connect(other, itemId, List.of());
+        return connect(other, itemId, List.of(), 0);
     }
 
     public boolean connect(CableWheelBlockEntity other, String itemId, List<BlockPos> selections) {
+        return connect(other, itemId, selections, 0);
+    }
+
+    public boolean connect(CableWheelBlockEntity other, String itemId, List<BlockPos> selections, int paidCost) {
         if (level == null || level.isClientSide || other == this || other.getLevel() != level || isLinked() || other.isLinked())
             return false;
 
@@ -303,7 +308,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
 
         double horizontal = Math.hypot(other.worldPosition.getX() - worldPosition.getX(), other.worldPosition.getZ() - worldPosition.getZ());
         List<CableRoute.Pair> route = CableRoute.validate(level, worldPosition, selections, other.worldPosition);
-        if (route == null || route.isEmpty() && (horizontal < CABLE_RADIUS * 2 + GUIDE_LENGTH * 2 || worldPosition.distSqr(other.worldPosition) > MAX_DISTANCE * MAX_DISTANCE))
+        if (route == null || route.isEmpty() && horizontal < CABLE_RADIUS * 2 + GUIDE_LENGTH * 2)
             return false;
         if (getSpeed() != 0 && other.getSpeed() != 0 && getSpeed() != other.getSpeed())
             return false;
@@ -312,7 +317,9 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         other.detachKinetics();
 
         cableType = itemId;
+        cableCost = Math.max(0, paidCost);
         other.cableType = itemId;
+        other.cableCost = 0;
         cableId = UUID.randomUUID();
         other.cableId = cableId;
 
@@ -546,6 +553,23 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         }
     }
 
+    private void dropCable(ServerLevel server, BlockPos dropPos) {
+        if (!cableOwner || cableCost <= 0)
+            return;
+        ResourceLocation id = ResourceLocation.tryParse(cableType);
+        var item = id == null ? Items.AIR : BuiltInRegistries.ITEM.get(id);
+        int refund = cableCost;
+        cableCost = 0;
+        setChanged();
+        if (item == Items.AIR)
+            return;
+        while (refund > 0) {
+            int count = Math.min(refund, item.getDefaultMaxStackSize());
+            Block.popResource(server, dropPos, new ItemStack(item, count));
+            refund -= count;
+        }
+    }
+
     private void releaseSheaves() {
         if (level == null || cableId == null)
             return;
@@ -556,14 +580,23 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
     }
 
     public void disconnect() {
+        disconnect(worldPosition);
+    }
+
+    public void disconnect(BlockPos dropPos) {
         if (level == null || level.isClientSide)
             return;
 
         BlockPos previous = linkedPos;
         if (previous != null && level instanceof ServerLevel server) {
-            if (cableOwner) sendCableBreakParticles(server);
-            else if (level.isLoaded(previous) && level.getBlockEntity(previous) instanceof CableWheelBlockEntity owner
-                && owner.ownsCable() && worldPosition.equals(owner.getLinkedPos())) owner.sendCableBreakParticles(server);
+            if (cableOwner) {
+                sendCableBreakParticles(server);
+                dropCable(server, dropPos);
+            } else if (level.isLoaded(previous) && level.getBlockEntity(previous) instanceof CableWheelBlockEntity owner
+                && owner.ownsCable() && worldPosition.equals(owner.getLinkedPos())) {
+                owner.sendCableBreakParticles(server);
+                owner.dropCable(server, dropPos);
+            }
         }
         releaseSheaves();
         stopPhysics();
@@ -572,6 +605,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         linkedPos = null;
         cableOwner = false;
         cableType = "";
+        cableCost = 0;
         cableId = null;
 
         leftPoints = List.of();
@@ -590,6 +624,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
             other.linkedPos = null;
             other.cableOwner = false;
             other.cableType = "";
+            other.cableCost = 0;
             other.cableId = null;
             other.blockedByGrip = false;
             other.cableLoad = 1;
@@ -627,6 +662,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
             tag.putLong("CableWheel", linkedPos.asLong());
         tag.putBoolean("CableOwner", cableOwner);
         tag.putString("CableType", cableType);
+        tag.putInt("CableCost", cableCost);
         ListTag route = new ListTag();
         for (CableRoute.Pair pair : sheaves) {
             CompoundTag entry = new CompoundTag();
@@ -658,6 +694,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         linkedPos = tag.contains("CableWheel") ? BlockPos.of(tag.getLong("CableWheel")) : null;
         cableOwner = tag.getBoolean("CableOwner");
         cableType = tag.getString("CableType");
+        cableCost = Math.max(0, tag.getInt("CableCost"));
         ListTag route = tag.getList("CableSheaves", Tag.TAG_COMPOUND);
         List<CableRoute.Pair> loadedSheaves = new ArrayList<>();
         for (int i = 0; i < route.size(); i++) {
