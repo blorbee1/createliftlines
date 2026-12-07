@@ -61,7 +61,7 @@ public final class CableRenderEvents {
             pose.translate(pos.getX() - camera.x, pos.getY() - camera.y, pos.getZ() - camera.z);
 
             if (drawWheel)
-                CableWheelRenderer.renderWheel(wheel, pose, buffers, LevelRenderer.getLightColor(minecraft.level, pos));
+                CableWheelRenderer.renderWheel(wheel, partial, pose, buffers, LevelRenderer.getLightColor(minecraft.level, pos));
             if (drawCable)
                 CableWheelRenderer.renderCable(wheel, partial, pose, buffers);
 

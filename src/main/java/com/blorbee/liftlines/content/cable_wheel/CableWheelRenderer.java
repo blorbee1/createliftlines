@@ -1,6 +1,7 @@
 package com.blorbee.liftlines.content.cable_wheel;
 
 import com.blorbee.liftlines.registry.CLLPartialModels;
+import com.blorbee.liftlines.content.cable.CablePath;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntityRenderer;
@@ -22,7 +23,6 @@ import net.minecraft.world.phys.AABB;
 import org.joml.Quaternionf;
 import org.joml.Vector3d;
 
-import java.util.ArrayList;
 import java.util.List;
 
 @OnlyIn(Dist.CLIENT)
@@ -34,8 +34,16 @@ public class CableWheelRenderer extends KineticBlockEntityRenderer<CableWheelBlo
 
     }
 
-    public static void renderWheel(CableWheelBlockEntity be, PoseStack pose, MultiBufferSource buffer, int light) {
-        renderRotatingBuffer(be, CachedBuffers.block(KINETIC_BLOCK, be.getBlockState()), pose, buffer.getBuffer(RenderType.cutoutMipped()), light);
+    public static void renderWheel(CableWheelBlockEntity be, float partialTicks, PoseStack pose, MultiBufferSource buffer, int light) {
+        SuperByteBuffer model = CachedBuffers.block(KINETIC_BLOCK, be.getBlockState());
+        if (!be.isLinked()) {
+            renderRotatingBuffer(be, model, pose, buffer.getBuffer(RenderType.cutoutMipped()), light);
+            return;
+        }
+
+        double partialTravel = be.isCableBlocked() ? 0 : partialTicks * be.getSpeed() * Math.PI / 600 * CableWheelBlockEntity.CABLE_RADIUS;
+        float angle = (float) (((be.getCableTravel() + partialTravel) / CableWheelBlockEntity.CABLE_RADIUS) % (Math.PI * 2));
+        kineticRotationTransform(model, be, Direction.Axis.Y, angle, light).renderInto(pose, buffer.getBuffer(RenderType.cutoutMipped()));
     }
 
     public static void renderCable(CableWheelBlockEntity be, float partialTicks, PoseStack pose, MultiBufferSource buffer) {
@@ -50,25 +58,9 @@ public class CableWheelRenderer extends KineticBlockEntityRenderer<CableWheelBlo
 
         VertexConsumer vertices = buffer.getBuffer(RenderType.cutout());
         SuperByteBuffer knot = CachedBuffers.partialFacing(CLLPartialModels.CABLE_KNOT, state, Direction.NORTH);
-        double phase = be.getCablePhase() + partialTicks * be.getSpeed() * Math.PI / 600 * CableWheelBlockEntity.CABLE_RADIUS;
+        double phase = be.getCablePhase() + (be.isCableBlocked() ? 0 : partialTicks * be.getSpeed() * Math.PI / 600 * CableWheelBlockEntity.CABLE_RADIUS);
 
-        BlockPos a = be.getBlockPos();
-        BlockPos b = be.getLinkedPos();
-        Vector3d forward = new Vector3d(b.getX() - a.getX(), 0, b.getZ() - a.getZ()).normalize();
-        Vector3d side = new Vector3d(-forward.z, 0, forward.x);
-
-        List<Vector3d> startArc = arc(a, side, forward, -1);
-        List<Vector3d> endArc = arc(b, side, forward, 1);
-        List<Vector3d> loop = new ArrayList<>();
-
-        loop.add(startArc.get(0));
-        loop.addAll(left);
-        loop.addAll(endArc);
-
-        for (int i = right.size() - 1; i >= 0; i--)
-            loop.add(right.get(i));
-        for (int i = startArc.size() - 1; i >= 0; i--)
-            loop.add(startArc.get(i));
+        List<Vector3d> loop = CablePath.create(be.getBlockPos(), be.getLinkedPos(), left, right).points();
 
         renderTexturedLoop(be, pose, vertices, loop, phase);
         renderMovingKnots(be, pose, vertices, knot, loop, phase);
@@ -81,16 +73,6 @@ public class CableWheelRenderer extends KineticBlockEntityRenderer<CableWheelBlo
         double y = Math.clamp(camera.y, box.minY, box.maxY);
         double z = Math.clamp(camera.z, box.minZ, box.maxZ);
         return camera.distanceToSqr(x, y, z) < (double) getViewDistance() * getViewDistance();
-    }
-    private static List<Vector3d> arc(BlockPos wheel, Vector3d side, Vector3d forward, int outward) {
-        List<Vector3d> result = new ArrayList<>();
-        Vector3d center = new Vector3d(wheel.getX() + 0.5, wheel.getY() + 0.5, wheel.getZ() + 0.5);
-        for (int i = 0; i <= 16; i++) {
-            double angle = Math.PI * i / 16;
-            result.add(new Vector3d(center).fma(CableWheelBlockEntity.CABLE_RADIUS * Math.cos(angle), side)
-                .fma(outward * CableWheelBlockEntity.CABLE_RADIUS * Math.sin(angle), forward));
-        }
-        return result;
     }
 
     private static void renderMovingKnots(CableWheelBlockEntity be, PoseStack pose, VertexConsumer vertices, SuperByteBuffer knot, List<Vector3d> points, double phase) {

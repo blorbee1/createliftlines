@@ -1,3 +1,6 @@
 {
-
+  "liftlines.grip.place_on_cable": "Aim at a cable to place the grip.",
+  "liftlines.grip.no_room": "There is no room for the grip here.",
+  "liftlines.gui.goggles.cable_blocked": "Lift blocked: drive slipping",
+  "liftlines.grip.occupied": "There is already a grip at this point on the cable."
 }

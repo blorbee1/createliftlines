@@ -1,6 +1,11 @@
 package com.blorbee.liftlines.content.cable_wheel;
 
 import com.blorbee.liftlines.content.cable.CablePhysicsObject;
+import com.blorbee.liftlines.content.cable.CablePath;
+import com.blorbee.liftlines.content.cable.CableLoopPosition;
+import net.minecraft.ChatFormatting;
+import com.blorbee.liftlines.content.cable.CableLoadDeflection;
+import com.blorbee.liftlines.content.fixed_grip.FixedGripBlockEntity;
 import com.blorbee.liftlines.content.cable_wheel.client.CableRenderEvents;
 import net.createmod.catnip.platform.CatnipServices;
 import com.simibubi.create.content.kinetics.base.IRotate;
@@ -26,16 +31,106 @@ import org.joml.Vector3dc;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
+import java.util.Collections;
+import java.util.WeakHashMap;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.UUID;
+import net.minecraft.world.level.Level;
 
 public class CableWheelBlockEntity extends KineticBlockEntity {
     public static final double CABLE_RADIUS = 2.10;
     public static final double GUIDE_LENGTH = 0.75;
     private static final int MAX_DISTANCE = 128;
 
+    private static final double REFERENCE_WEIGHT = 12;
+    private static final double LOAD_SENSITIVITY = 12;
+    private static final double LOAD_EXPONENT = 1.25;
+    public static final double MIN_GRIP_SPACING = 1.0;
+
     @Nullable private BlockPos linkedPos;
     private boolean cableOwner;
     private String cableType = "";
     private double cablePhase;
+    private double cableTravel;
+    private boolean blockedByGrip;
+    private float cableLoad = 1;
+    private float publishedImpact = Float.NaN;
+    @Nullable private UUID cableId;
+    private static final Set<CableWheelBlockEntity> LOADED_WHEELS = Collections.newSetFromMap(new WeakHashMap<>());
+
+    public static List<CableWheelBlockEntity> loadedCableOwners(Level level) {
+        return LOADED_WHEELS.stream().filter(wheel -> wheel.level == level && !wheel.isRemoved() && wheel.cableOwner).toList();
+    }
+
+    @Nullable
+    public UUID getCableId() {
+        return cableId;
+    }
+
+
+    private record GripLoad(UUID carriageId, Vector3d position, double mass, long tick, double travel, boolean blocked) {}
+    private final Map<FixedGripBlockEntity, GripLoad> gripLoads = new WeakHashMap<>();
+    private final CableLoadDeflection leftLoad = new CableLoadDeflection();
+    private final CableLoadDeflection rightLoad = new CableLoadDeflection();
+
+    public void reportGripLoad(FixedGripBlockEntity grip, UUID carriageId, Vector3dc position, double mass, boolean blocked) {
+        if (level != null && !level.isClientSide && cableOwner)
+            gripLoads.put(grip, new GripLoad(carriageId, new Vector3d(position), mass, level.getGameTime(), cableTravel, blocked));
+    }
+
+    private List<CableLoadDeflection.Load> currentGripLoads() {
+        gripLoads.entrySet().removeIf(entry -> entry.getKey().isRemoved() || level.getGameTime() - entry.getValue().tick() > 2);
+        return gripLoads.values().stream().map(load -> new CableLoadDeflection.Load(load.position(), load.mass())).toList();
+    }
+
+    public boolean hasGripNear(CablePath path, double position, @Nullable FixedGripBlockEntity excluded) {
+        if (path.length() <= 0)
+            return false;
+        for (var entry : gripLoads.entrySet()) {
+            if (entry.getKey() == excluded || entry.getKey().isRemoved() || level.getGameTime() - entry.getValue().tick() > 2)
+                continue;
+            double other = CableLoopPosition.advance(path.closestDistance(entry.getValue().position()), cableTravel - entry.getValue().travel(), path.length());
+            double separation = Math.abs(CableLoopPosition.wrap(position, path.length()) - other);
+            if (Math.min(separation, path.length() - separation) < MIN_GRIP_SPACING)
+                return true;
+        }
+        return false;
+    }
+
+    public static float calculateLoad(double effectiveWeight) {
+        return (float) (1 + LOAD_SENSITIVITY * Math.pow(Math.max(0, effectiveWeight) / REFERENCE_WEIGHT, LOAD_EXPONENT));
+    }
+
+    public double getCableTravel() {
+        return cableTravel;
+    }
+
+    private void updateGripState(CableWheelBlockEntity other) {
+        gripLoads.entrySet().removeIf(entry -> entry.getKey().isRemoved() || level.getGameTime() - entry.getValue().tick() > 2);
+        boolean blocked = gripLoads.values().stream().anyMatch(GripLoad::blocked);
+        Map<UUID, Double> carriageWeights = new HashMap<>();
+        for (GripLoad load : gripLoads.values()) {
+            if (Double.isFinite(load.mass()) && load.mass() > 0)
+                carriageWeights.merge(load.carriageId(), load.mass(), Math::max);
+        }
+        double weight = carriageWeights.values().stream().mapToDouble(Double::doubleValue).sum();
+        float newLoad = calculateLoad(weight);
+        boolean loadChanged = Float.compare(cableLoad, newLoad) != 0;
+        boolean blockedChanged = blockedByGrip != blocked;
+        if (!loadChanged && !blockedChanged)
+            return;
+
+        cableLoad = newLoad;
+        blockedByGrip = blocked;
+        other.cableLoad = newLoad;
+        other.blockedByGrip = blocked;
+        setChanged();
+        other.setChanged();
+        sendData();
+        other.sendData();
+    }
 
     private CablePhysicsObject left;
     private CablePhysicsObject right;
@@ -51,14 +146,32 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
     }
 
     private float getCableLoad() {
-        return 1.0f;
+        return cableLoad;
+    }
+
+    private float roundedImpact() {
+        double impact = 2.0 * getCableLoad();
+        double speed = Math.abs(getTheoreticalSpeed());
+        return speed == 0 ? (float) Math.round(impact) : (float) (Math.round(impact * speed) / speed);
     }
 
     @Override
     public float calculateStressApplied() {
-        float impact = linkedPos == null || cableOwner ? 2.0f * getCableLoad() : 0;
+        float impact = linkedPos == null || cableOwner ? roundedImpact() : 0;
         lastStressApplied = impact;
         return impact;
+    }
+
+    private void updateNetworkImpact() {
+        if (!hasNetwork()) {
+            publishedImpact = Float.NaN;
+            return;
+        }
+        float impact = calculateStressApplied();
+        if (Float.compare(publishedImpact, impact) == 0)
+            return;
+        publishedImpact = impact;
+        getOrCreateNetwork().updateStressFor(this, impact);
     }
 
     @Override
@@ -100,6 +213,9 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
     public BlockPos getLinkedPos() {
         return linkedPos;
     }
+    public boolean isCableBlocked() {
+        return blockedByGrip;
+    }
     public double getCablePhase() {
         return cablePhase;
     }
@@ -133,15 +249,22 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
 
     @Override
     public boolean addToGoggleTooltip(List<Component> tooltip, boolean sneaking) {
-        if (linkedPos == null || cableOwner)
-            return super.addToGoggleTooltip(tooltip, sneaking);
-        if (!IRotate.StressImpact.isEnabled())
-            return false;
-
-        CreateLang.translate("gui.goggles.kinetic_stats").forGoggles(tooltip);
-        addStressImpactStats(tooltip, 2.0f * getCableLoad());
-
-        return true;
+        boolean added;
+        if (linkedPos == null || cableOwner) {
+            added = super.addToGoggleTooltip(tooltip, sneaking);
+        } else if (IRotate.StressImpact.isEnabled()) {
+            CreateLang.translate("gui.goggles.kinetic_stats").forGoggles(tooltip);
+            addStressImpactStats(tooltip, roundedImpact());
+            added = true;
+        } else {
+            added = false;
+        }
+        if (blockedByGrip) {
+            tooltip.add(Component.empty());
+            CreateLang.builder().add(Component.translatable("liftlines.gui.goggles.cable_blocked").withStyle(ChatFormatting.RED)).forGoggles(tooltip);
+            added = true;
+        }
+        return added;
     }
 
     public boolean connect(CableWheelBlockEntity other, String itemId) {
@@ -166,12 +289,17 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
 
         cableType = itemId;
         other.cableType = itemId;
+        cableId = UUID.randomUUID();
+        other.cableId = cableId;
 
         linkedPos = other.worldPosition.immutable();
         other.linkedPos = worldPosition.immutable();
 
         cableOwner = true;
         other.cableOwner = false;
+        other.cableTravel = cableTravel;
+        other.cableLoad = cableLoad;
+        other.blockedByGrip = false;
 
         setChanged();
         other.setChanged();
@@ -207,15 +335,26 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
 
         if (level.isClientSide) {
             CatnipServices.PLATFORM.executeOnClientOnly(() -> () -> CableRenderEvents.track(this));
-            if (!cableOwner || linkedPos == null)
+            if (linkedPos == null)
                 return;
 
-            cablePhase = (cablePhase + getSpeed() * Math.PI / 600 * CABLE_RADIUS) % 1.0;
+            if (!blockedByGrip) {
+                double step = getSpeed() * Math.PI / 600 * CABLE_RADIUS;
+                cableTravel += step;
+                if (cableOwner)
+                    cablePhase = (cablePhase + step) % 1.0;
+            }
             return;
         }
 
+        LOADED_WHEELS.add(this);
         if (!cableOwner || linkedPos == null)
             return;
+
+        if (cableId == null) {
+            cableId = UUID.randomUUID();
+            setChanged();
+        }
 
         if (!level.isLoaded(linkedPos)) {
             stopPhysics();
@@ -256,15 +395,21 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
             system.addObject(right);
         }
 
-        cablePhase = (cablePhase + getSpeed() * Math.PI / 600 * CABLE_RADIUS) % 1.0;
+        updateGripState(other);
+        updateNetworkImpact();
+        double step = blockedByGrip ? 0 : getSpeed() * Math.PI / 600 * CABLE_RADIUS;
+        cableTravel += step;
+        other.cableTravel = cableTravel;
+        cablePhase = (cablePhase + step) % 1.0;
         if (level.getGameTime() % 20 == 0)
             setChanged();
 
         left.updateFromPhysics();
         right.updateFromPhysics();
 
-        leftPoints = copyPoints(left.getPoints());
-        rightPoints = copyPoints(right.getPoints());
+        List<CableLoadDeflection.Load> loads = currentGripLoads();
+        leftPoints = leftLoad.apply(copyPoints(left.getPoints()), loads);
+        rightPoints = rightLoad.apply(copyPoints(right.getPoints()), loads);
 
         sendCableSnapshot();
     }
@@ -329,9 +474,15 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         linkedPos = null;
         cableOwner = false;
         cableType = "";
+        cableId = null;
 
         leftPoints = List.of();
         rightPoints = List.of();
+        gripLoads.clear();
+        blockedByGrip = false;
+        cableLoad = 1;
+        leftLoad.clear();
+        rightLoad.clear();
 
         setChanged();
         sendData();
@@ -341,6 +492,9 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
             other.linkedPos = null;
             other.cableOwner = false;
             other.cableType = "";
+            other.cableId = null;
+            other.blockedByGrip = false;
+            other.cableLoad = 1;
 
             other.stopPhysics();
             other.setChanged();
@@ -352,12 +506,14 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
     }
     @Override
     public void remove() {
+        LOADED_WHEELS.remove(this);
         stopPhysics();
         super.remove();
     }
 
     @Override
     public void invalidate() {
+        LOADED_WHEELS.remove(this);
         stopPhysics();
         super.invalidate();
     }
@@ -370,6 +526,11 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         tag.putBoolean("CableOwner", cableOwner);
         tag.putString("CableType", cableType);
         tag.putDouble("CablePhase", cablePhase);
+        tag.putDouble("CableTravel", cableTravel);
+        tag.putBoolean("CableBlocked", blockedByGrip);
+        tag.putFloat("CableLoad", cableLoad);
+        if (cableId != null)
+            tag.putUUID("CableId", cableId);
         if (clientPacket && cableOwner) {
             tag.put("LeftCable", writePoints(leftPoints));
             tag.put("RightCable", writePoints(rightPoints));
@@ -388,6 +549,10 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         cableOwner = tag.getBoolean("CableOwner");
         cableType = tag.getString("CableType");
         cablePhase = tag.getDouble("CablePhase");
+        cableTravel = tag.getDouble("CableTravel");
+        blockedByGrip = tag.getBoolean("CableBlocked");
+        cableLoad = tag.contains("CableLoad") ? tag.getFloat("CableLoad") : 1;
+        cableId = tag.hasUUID("CableId") ? tag.getUUID("CableId") : null;
         if (clientPacket) {
             readCableSnapshot(tag);
         }

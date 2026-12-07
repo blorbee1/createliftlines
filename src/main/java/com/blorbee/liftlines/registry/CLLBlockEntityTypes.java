@@ -1,6 +1,7 @@
 package com.blorbee.liftlines.registry;
 
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlockEntity;
+import com.blorbee.liftlines.content.fixed_grip.FixedGripBlockEntity;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelRenderer;
 import com.tterrag.registrate.util.entry.BlockEntityEntry;
 
@@ -11,6 +12,11 @@ public final class CLLBlockEntityTypes {
         .blockEntity("cable_wheel", CableWheelBlockEntity::new)
         .validBlocks(CLLBlocks.CABLE_WHEEL)
         .renderer(() -> CableWheelRenderer::new)
+        .register();
+
+    public static final BlockEntityEntry<FixedGripBlockEntity> FIXED_GRIP = REGISTRATE
+        .blockEntity("fixed_grip", FixedGripBlockEntity::new)
+        .validBlocks(CLLBlocks.FIXED_GRIP)
         .register();
 
     public static void register() {}

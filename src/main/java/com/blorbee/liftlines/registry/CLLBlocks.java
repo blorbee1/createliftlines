@@ -1,6 +1,8 @@
 package com.blorbee.liftlines.registry;
 
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlock;
+import com.blorbee.liftlines.content.fixed_grip.FixedGripBlock;
+import com.blorbee.liftlines.content.fixed_grip.FixedGripItem;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlockItem;
 import com.simibubi.create.api.stress.BlockStressValues;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelPartBlock;
@@ -10,6 +12,7 @@ import com.simibubi.create.foundation.data.TagGen;
 import com.simibubi.create.foundation.data.CreateRegistrate;
 import com.simibubi.create.content.kinetics.simpleRelays.BracketedKineticBlockModel;
 import com.tterrag.registrate.util.entry.BlockEntry;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -55,6 +58,23 @@ public final class CLLBlocks {
                         .transform(ItemDisplayContext.THIRD_PERSON_LEFT_HAND).rotation(75, 225, 0).scale(0.22f).end()
                         .transform(ItemDisplayContext.GROUND).scale(0.22f).end()
                         .transform(ItemDisplayContext.FIXED).scale(0.22f).end().end())
+            .build()
+            .register();
+
+    public static final BlockEntry<FixedGripBlock> FIXED_GRIP =
+        REGISTRATE.block("fixed_grip", FixedGripBlock::new)
+            .initialProperties(SharedProperties::stone)
+            .properties(BlockBehaviour.Properties::noOcclusion)
+            .transform(TagGen.pickaxeOnly())
+            .blockstate((c, p) ->
+                p.simpleBlock(c.get(), p.models()
+                    .withExistingParent("block/fixed_grip_render", p.modLoc("block/fixed_grip"))
+                    .texture("missing", p.mcLoc("block/iron_block"))
+                    .texture("particle", p.mcLoc("block/iron_block"))))
+            .lang("Fixed Grip")
+            .item(FixedGripItem::new)
+            .model((c, p) ->
+                p.withExistingParent(c.getName(), p.modLoc("block/fixed_grip_render")))
             .build()
             .register();
 
