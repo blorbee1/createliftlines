@@ -6,8 +6,6 @@ import com.blorbee.liftlines.content.cable_wheel.CableWheelBlockEntity;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import dev.ryanhcode.sable.api.block.BlockEntitySubLevelActor;
-import dev.ryanhcode.sable.Sable;
-import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.world.phys.Vec3;
 import dev.ryanhcode.sable.api.physics.constraint.ConstraintJointAxis;
 import dev.ryanhcode.sable.api.physics.constraint.GenericConstraintConfiguration;
@@ -34,6 +32,7 @@ public class FixedGripBlockEntity extends SmartBlockEntity implements BlockEntit
     private static final double STIFFNESS = 50000;
     private static final double DAMPING = 1000;
     private static final double MAX_SWING = Math.toRadians(40);
+    private static final double REATTACH_DISTANCE = 0.25;
 
     @Nullable
     private BlockPos wheelPos;
@@ -68,13 +67,23 @@ public class FixedGripBlockEntity extends SmartBlockEntity implements BlockEntit
         blocked = false;
         lagTicks = 0;
         settleTicks = 0;
+        updateCollision(true);
         setChanged();
+        sendData();
     }
 
     @Override
     public void sable$tick(ServerSubLevel subLevel) {
-        if (!(level instanceof ServerLevel server) || wheelPos == null || cableId == null)
+        if (!(level instanceof ServerLevel server))
             return;
+
+        if (wheelPos == null || cableId == null) {
+            updateCollision(false);
+            tryReattach(server, subLevel);
+            return;
+        }
+        updateCollision(true);
+
         if (!server.isLoaded(wheelPos))
             return;
         if (!(server.getBlockEntity(wheelPos) instanceof CableWheelBlockEntity wheel) || !cableId.equals(wheel.getCableId())) {
@@ -117,11 +126,8 @@ public class FixedGripBlockEntity extends SmartBlockEntity implements BlockEntit
         if (settleTicks++ >= 20) {
             if (blocked) {
                 Vector3d travelDirection = new Vector3d(tangent).mul(lastDirection);
-                if (
-                    Math.abs(lag) < 0.2
-                    || direction != 0 && direction != lastDirection
-                    || !GripObstruction.isBlocked(server, subLevel, travelDirection)
-                ) {
+                if (Math.abs(lag) < 0.2 || direction != 0 && direction != lastDirection
+                    || !GripObstruction.isBlocked(server, subLevel, travelDirection)) {
                     blocked = false;
                     lagTicks = 0;
                 }
@@ -136,7 +142,6 @@ public class FixedGripBlockEntity extends SmartBlockEntity implements BlockEntit
         }
 
         wheel.reportGripLoad(this, subLevel.getUniqueId(), new Vector3d(anchor.x, anchor.y, anchor.z), mass, blocked);
-        // rebuild a constraint that has stopped following the cable in otherwise clear space
         if (!blocked && lagTicks >= 20 && constraint != null && server.getGameTime() - constraintCreated >= 40) {
             clearConstraint();
             lagTicks = 0;
@@ -175,9 +180,10 @@ public class FixedGripBlockEntity extends SmartBlockEntity implements BlockEntit
             return false;
 
         Vector3d gripAnchor = new Vector3d(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ()).add(CABLE_ATTACHMENT);
+        Quaterniond worldFrame = new Quaterniond();
         Quaterniond bodyFrame = new Quaterniond(subLevel.logicalPose().orientation()).conjugate();
         GenericConstraintConfiguration config = new GenericConstraintConfiguration(target, gripAnchor,
-            new Quaterniond(), bodyFrame, EnumSet.of(ConstraintJointAxis.ANGULAR_Y));
+            worldFrame, bodyFrame, EnumSet.of(ConstraintJointAxis.ANGULAR_Y));
 
         constraint = container.physicsSystem().getPipeline().addConstraint(null, subLevel, config);
         if (constraint == null)
@@ -191,22 +197,16 @@ public class FixedGripBlockEntity extends SmartBlockEntity implements BlockEntit
         return true;
     }
 
-    public boolean tryReattach() {
-        if (!(level instanceof ServerLevel server) || wheelPos != null)
-            return false;
-
-        SubLevel subLevel = Sable.HELPER.getContaining(this);
-        if (subLevel == null)
-            return false;
-
-        Vec3 attachment = subLevel.logicalPose().transformPosition(new Vec3(
+    private void tryReattach(ServerLevel server, ServerSubLevel subLevel) {
+        Vec3 anchor = subLevel.logicalPose().transformPosition(new Vec3(
             worldPosition.getX() + CABLE_ATTACHMENT.x,
             worldPosition.getY() + CABLE_ATTACHMENT.y,
             worldPosition.getZ() + CABLE_ATTACHMENT.z));
 
-        Vector3d point = new Vector3d(attachment.x, attachment.y, attachment.z);
+        Vector3d point = new Vector3d(anchor.x, anchor.y, anchor.z);
         CableWheelBlockEntity closest = null;
-        double closestDistance = 1.0;
+        CablePath closestPath = null;
+        double closestDistance = REATTACH_DISTANCE * REATTACH_DISTANCE;
         double cableDistance = 0;
 
         for (CableWheelBlockEntity wheel : CableWheelBlockEntity.loadedCableOwners(server)) {
@@ -217,20 +217,27 @@ public class FixedGripBlockEntity extends SmartBlockEntity implements BlockEntit
             if (path.length() <= 0)
                 continue;
 
-            double distance = path.closestDistance(point);
-            double separation = path.position(distance).distanceSquared(point);
-            if (separation < closestDistance && !wheel.hasGripNear(path, distance, this)) {
-                closest = wheel;
-                closestDistance = separation;
-                cableDistance = distance;
-            }
+            double candidate = path.closestDistance(point);
+            double separation = path.position(candidate).distanceSquared(point);
+            if (separation > closestDistance || wheel.hasGripNear(path, candidate, this))
+                continue;
+
+            closest = wheel;
+            closestPath = path;
+            closestDistance = separation;
+            cableDistance = candidate;
         }
 
-        if (closest == null)
-            return false;
+        if (closest != null) {
+            attach(closest.getBlockPos(), closest.getCableId(), cableDistance);
+            closest.reportGripLoad(this, subLevel.getUniqueId(), closestPath.position(cableDistance),
+                Math.max(0, subLevel.getMassTracker().getMass()), false);
+        }
+    }
 
-        attach(closest.getBlockPos(), closest.getCableId(), cableDistance);
-        return true;
+    private void updateCollision(boolean attached) {
+        if (level != null && getBlockState().getValue(FixedGripBlock.ATTACHED) != attached)
+            level.setBlock(worldPosition, getBlockState().setValue(FixedGripBlock.ATTACHED, attached), 3);
     }
 
     private void clearConstraint() {
@@ -245,7 +252,9 @@ public class FixedGripBlockEntity extends SmartBlockEntity implements BlockEntit
         clearConstraint();
         wheelPos = null;
         cableId = null;
+        updateCollision(false);
         setChanged();
+        sendData();
     }
 
     @Override
@@ -277,6 +286,10 @@ public class FixedGripBlockEntity extends SmartBlockEntity implements BlockEntit
         super.read(tag, registries, clientPacket);
         wheelPos = tag.contains("CableWheel") ? BlockPos.of(tag.getLong("CableWheel")) : null;
         cableId = tag.hasUUID("CableId") ? tag.getUUID("CableId") : null;
+        if (tag.getBoolean("Reattaching")) {
+            wheelPos = null;
+            cableId = null;
+        }
         distance = tag.getDouble("CableDistance");
         lastCableTravel = tag.getDouble("CableTravelReference");
         hasTravelReference = tag.getBoolean("HasCableTravelReference");
