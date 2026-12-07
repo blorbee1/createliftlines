@@ -5,6 +5,10 @@ import net.neoforged.neoforge.common.ModConfigSpec;
 public class ServerConfig {
     private static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
 
+    public static final ModConfigSpec.BooleanValue DROP_CABLE_ON_SNAP = BUILDER
+        .comment("Return the cable items at the overloaded span when a cable snaps. If false, snapping destroys them.")
+        .define("dropCableOnSnap", false);
+
     public static final ModConfigSpec.IntValue MAX_CABLE_SPAN = BUILDER
         .comment("Maximum length in blocks between consecutive cable supports.")
         .defineInRange("maxCableSpanLength", 64, 1, 250);

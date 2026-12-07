@@ -29,8 +29,15 @@ public class CableItem extends Item {
 
     public record Selection(BlockPos first, List<BlockPos> sheaves) {}
 
-    public CableItem(Properties properties) {
+    private final CableStrength strength;
+
+    public CableItem(Properties properties, CableStrength strength) {
         super(properties);
+        this.strength = strength;
+    }
+
+    public CableStrength getStrength() {
+        return strength;
     }
 
     public static Selection selection(ItemStack stack, Level level) {

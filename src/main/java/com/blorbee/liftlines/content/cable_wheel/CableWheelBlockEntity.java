@@ -3,6 +3,9 @@ package com.blorbee.liftlines.content.cable_wheel;
 import com.blorbee.liftlines.content.cable.CablePhysicsObject;
 import com.blorbee.liftlines.content.cable.CablePath;
 import com.blorbee.liftlines.content.cable.CableRoute;
+import com.blorbee.liftlines.content.cable.CableItem;
+import com.blorbee.liftlines.config.ServerConfig;
+import com.blorbee.liftlines.content.cable.CableSpanLoad;
 import com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlockEntity;
 import com.blorbee.liftlines.content.cable.CableLoopPosition;
 import net.minecraft.ChatFormatting;
@@ -18,7 +21,11 @@ import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.level.GameRules;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.core.HolderLookup;
@@ -55,6 +62,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
     private static final double REFERENCE_WEIGHT = 12;
     private static final double LOAD_SENSITIVITY = 12;
     private static final double LOAD_EXPONENT = 1.25;
+    private static final int OVERLOAD_TICKS_TO_SNAP = 10;
     public static final double MIN_GRIP_SPACING = 1.0;
 
     @Nullable private BlockPos linkedPos;
@@ -91,6 +99,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
     private final Map<FixedGripBlockEntity, GripLoad> gripLoads = new WeakHashMap<>();
     private final List<CableLoadDeflection> leftLoads = new ArrayList<>();
     private final List<CableLoadDeflection> rightLoads = new ArrayList<>();
+    private int[] overloadTicks = new int[0];
     private List<CableRoute.Pair> sheaves = List.of();
 
     public void reportGripLoad(FixedGripBlockEntity grip, UUID carriageId, Vector3dc position, double mass, boolean blocked) {
@@ -100,7 +109,17 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
 
     private List<CableLoadDeflection.Load> currentGripLoads() {
         gripLoads.entrySet().removeIf(entry -> entry.getKey().isRemoved() || level.getGameTime() - entry.getValue().tick() > 2);
-        return gripLoads.values().stream().map(load -> new CableLoadDeflection.Load(load.position(), load.mass())).toList();
+        Map<UUID, Integer> counts = new HashMap<>();
+        for (GripLoad load : gripLoads.values())
+            if (Double.isFinite(load.mass()) && load.mass() > 0)
+                counts.merge(load.carriageId(), 1, Integer::sum);
+
+        List<CableLoadDeflection.Load> loads = new ArrayList<>();
+        for (GripLoad load : gripLoads.values())
+            if (Double.isFinite(load.mass()) && load.mass() > 0)
+                loads.add(new CableLoadDeflection.Load(load.position(), load.mass() / counts.get(load.carriageId())));
+
+        return loads;
     }
 
     public boolean hasGripNear(CablePath path, double position, @Nullable FixedGripBlockEntity excluded) {
@@ -466,7 +485,47 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         leftPoints = updateSpans(leftSpans, leftLoads, loads);
         rightPoints = updateSpans(rightSpans, rightLoads, loads);
 
+        if (checkForSnap())
+            return;
+
         sendCableSnapshot();
+    }
+
+    private boolean checkForSnap() {
+        ResourceLocation id = ResourceLocation.tryParse(cableType);
+        if (id == null || !(BuiltInRegistries.ITEM.get(id) instanceof CableItem cable))
+            return false;
+
+        List<CableSpanLoad.Span> spans = new ArrayList<>();
+        for (CablePhysicsObject rope : leftSpans)
+            spans.add(new CableSpanLoad.Span(rope.getPoints().getFirst(), rope.getPoints().getLast()));
+        for (CablePhysicsObject rope : rightSpans)
+            spans.add(new CableSpanLoad.Span(rope.getPoints().getFirst(), rope.getPoints().getLast()));
+        if (overloadTicks.length != spans.size())
+            overloadTicks = new int[spans.size()];
+
+        List<CableSpanLoad.Grip> grips = new ArrayList<>();
+        for (GripLoad load : gripLoads.values())
+            grips.add(new CableSpanLoad.Grip(load.carriageId(), load.position(), load.mass()));
+
+        List<CableSpanLoad.Result> loads = CableSpanLoad.calculate(spans, grips);
+        for (int i = 0; i < loads.size(); i++) {
+            CableSpanLoad.Result load = loads.get(i);
+            if (load.load() <= cable.getStrength().capacity()) {
+                overloadTicks[i] = 0;
+                continue;
+            }
+
+            if (++overloadTicks[i] >= OVERLOAD_TICKS_TO_SNAP) {
+                Vector3dc point = load.position();
+                BlockPos snapPos = BlockPos.containing(point.x(), point.y(), point.z());
+                level.playSound(null, snapPos, SoundEvents.CHAIN_BREAK, SoundSource.BLOCKS, 1, .8f);
+                disconnect(snapPos, ServerConfig.DROP_CABLE_ON_SNAP.get(), point);
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private List<Vector3d> updateSpans(List<CablePhysicsObject> spans, List<CableLoadDeflection> deflections, List<CableLoadDeflection.Load> loads) {
@@ -527,6 +586,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         }
         leftSpans.clear();
         rightSpans.clear();
+        overloadTicks = new int[0];
         leftLoads.clear();
         rightLoads.clear();
     }
@@ -580,7 +640,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         }
     }
 
-    private void dropCable(ServerLevel server, BlockPos dropPos) {
+    private void dropCable(ServerLevel server, BlockPos dropPos, @Nullable Vector3dc precisePosition) {
         if (!cableOwner || cableCost <= 0)
             return;
 
@@ -590,12 +650,19 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         cableCost = 0;
         setChanged();
 
-        if (item == Items.AIR)
+        if (item == Items.AIR || !server.getGameRules().getBoolean(GameRules.RULE_DOBLOCKDROPS))
             return;
 
         while (refund > 0) {
             int count = Math.min(refund, item.getDefaultMaxStackSize());
-            Block.popResource(server, dropPos, new ItemStack(item, count));
+            ItemStack stack = new ItemStack(item, count);
+            if (precisePosition == null) {
+                Block.popResource(server, dropPos, stack);
+            } else {
+                ItemEntity entity = new ItemEntity(server, precisePosition.x(), precisePosition.y(), precisePosition.z(), stack);
+                entity.setDefaultPickUpDelay();
+                server.addFreshEntity(entity);
+            }
             refund -= count;
         }
     }
@@ -617,6 +684,10 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
     }
 
     public void disconnect(BlockPos dropPos) {
+        disconnect(dropPos, true, null);
+    }
+
+    private void disconnect(BlockPos dropPos, boolean dropItems, @Nullable Vector3dc precisePosition) {
         if (level == null || level.isClientSide)
             return;
 
@@ -624,13 +695,16 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         if (previous != null && level instanceof ServerLevel server) {
             if (cableOwner) {
                 sendCableBreakParticles(server);
-                dropCable(server, dropPos);
+                if (dropItems)
+                    dropCable(server, dropPos, precisePosition);
             } else if (level.isLoaded(previous) && level.getBlockEntity(previous) instanceof CableWheelBlockEntity owner
                 && owner.ownsCable() && worldPosition.equals(owner.getLinkedPos())) {
                 owner.sendCableBreakParticles(server);
-                owner.dropCable(server, dropPos);
+                if (dropItems)
+                    owner.dropCable(server, dropPos, precisePosition);
             }
         }
+
         releaseSheaves();
         stopPhysics();
         detachKinetics();
