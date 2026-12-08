@@ -1,4 +1,4 @@
-package com.blorbee.liftlines.content.fixed_grip;
+package com.blorbee.liftlines.content.cable_grip;
 
 import com.blorbee.liftlines.content.cable.CablePath;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlockEntity;
@@ -25,11 +25,11 @@ import org.joml.Vector3d;
 
 import java.util.List;
 
-public class FixedGripItem extends BlockItem {
+public class CableGripItem extends BlockItem {
     private static final double REACH = 6;
     private static final double HIT_RADIUS = 0.35;
 
-    public FixedGripItem(Block block, Properties properties) {
+    public CableGripItem(Block block, Properties properties) {
         super(block, properties);
     }
 
@@ -109,7 +109,7 @@ public class FixedGripItem extends BlockItem {
             return false;
         }
 
-        Vector3d blockOrigin = new Vector3d(hit).sub(FixedGripBlockEntity.CABLE_ATTACHMENT);
+        Vector3d blockOrigin = new Vector3d(hit).sub(CableGripBlockEntity.CABLE_ATTACHMENT);
         BlockPos pos = BlockPos.containing(blockOrigin.x, blockOrigin.y, blockOrigin.z);
         if (!level.isLoaded(pos) || !level.getBlockState(pos).canBeReplaced()) {
             player.displayClientMessage(Component.translatable("liftlines.grip.no_room"), true);
@@ -118,7 +118,7 @@ public class FixedGripItem extends BlockItem {
 
         if (!level.setBlock(pos, getBlock().defaultBlockState(), 3))
             return false;
-        if (!(level.getBlockEntity(pos) instanceof FixedGripBlockEntity grip)) {
+        if (!(level.getBlockEntity(pos) instanceof CableGripBlockEntity grip)) {
             level.removeBlock(pos, false);
             return false;
         }
@@ -128,16 +128,16 @@ public class FixedGripItem extends BlockItem {
         SubLevelPhysicsSystem physics = SubLevelPhysicsSystem.get(level);
         if (subLevel != null) {
             BlockPos movedGrip = subLevel.getPlot().getCenterBlock();
-            if (level.getBlockEntity(movedGrip) instanceof FixedGripBlockEntity activeGrip)
+            if (level.getBlockEntity(movedGrip) instanceof CableGripBlockEntity activeGrip)
                 selected.reportGripLoad(activeGrip, subLevel.getUniqueId(), selectedPath.position(cableDistance), subLevel.getMassTracker().getMass(), false);
         }
 
         if (subLevel != null && physics != null) {
             Vector3d target = selectedPath.position(cableDistance);
             Vec3 current = subLevel.logicalPose().transformPosition(new Vec3(
-                subLevel.getPlot().getCenterBlock().getX() + FixedGripBlockEntity.CABLE_ATTACHMENT.x,
-                subLevel.getPlot().getCenterBlock().getY() + FixedGripBlockEntity.CABLE_ATTACHMENT.y,
-                subLevel.getPlot().getCenterBlock().getZ() + FixedGripBlockEntity.CABLE_ATTACHMENT.z));
+                subLevel.getPlot().getCenterBlock().getX() + CableGripBlockEntity.CABLE_ATTACHMENT.x,
+                subLevel.getPlot().getCenterBlock().getY() + CableGripBlockEntity.CABLE_ATTACHMENT.y,
+                subLevel.getPlot().getCenterBlock().getZ() + CableGripBlockEntity.CABLE_ATTACHMENT.z));
 
             Vector3d location = new Vector3d(subLevel.logicalPose().position()).add(target.x - current.x, target.y - current.y, target.z - current.z);
             subLevel.logicalPose().position().set(location);

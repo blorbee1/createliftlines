@@ -2,8 +2,8 @@ package com.blorbee.liftlines.registry;
 
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlock;
 import com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlock;
-import com.blorbee.liftlines.content.fixed_grip.FixedGripBlock;
-import com.blorbee.liftlines.content.fixed_grip.FixedGripItem;
+import com.blorbee.liftlines.content.cable_grip.CableGripBlock;
+import com.blorbee.liftlines.content.cable_grip.CableGripItem;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlockItem;
 import com.simibubi.create.api.stress.BlockStressValues;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelPartBlock;
@@ -62,20 +62,20 @@ public final class CLLBlocks {
             .build()
             .register();
 
-    public static final BlockEntry<FixedGripBlock> FIXED_GRIP =
-        REGISTRATE.block("fixed_grip", FixedGripBlock::new)
+    public static final BlockEntry<CableGripBlock> CABLE_GRIP =
+        REGISTRATE.block("cable_grip", CableGripBlock::new)
             .initialProperties(SharedProperties::stone)
             .properties(BlockBehaviour.Properties::noOcclusion)
             .transform(TagGen.pickaxeOnly())
             .blockstate((c, p) ->
                 p.simpleBlock(c.get(), p.models()
-                    .withExistingParent("block/fixed_grip_render", p.modLoc("block/fixed_grip"))
+                    .withExistingParent("block/cable_grip_render", p.modLoc("block/cable_grip"))
                     .texture("missing", p.mcLoc("block/iron_block"))
                     .texture("particle", p.mcLoc("block/iron_block"))))
-            .lang("Fixed Grip")
-            .item(FixedGripItem::new)
+            .lang("Cable Grip")
+            .item(CableGripItem::new)
             .model((c, p) ->
-                p.withExistingParent(c.getName(), p.modLoc("block/fixed_grip_render")))
+                p.withExistingParent(c.getName(), p.modLoc("block/cable_grip_render")))
             .build()
             .register();
 

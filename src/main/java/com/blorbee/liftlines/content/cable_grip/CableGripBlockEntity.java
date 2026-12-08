@@ -1,4 +1,4 @@
-package com.blorbee.liftlines.content.fixed_grip;
+package com.blorbee.liftlines.content.cable_grip;
 
 import com.blorbee.liftlines.content.cable.CableLoopPosition;
 import com.blorbee.liftlines.content.cable.CablePath;
@@ -27,7 +27,7 @@ import java.util.List;
 import java.util.EnumSet;
 import java.util.UUID;
 
-public class FixedGripBlockEntity extends SmartBlockEntity implements BlockEntitySubLevelActor {
+public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntitySubLevelActor {
     public static final Vector3d CABLE_ATTACHMENT = new Vector3d(0.5, 1.0, 0.5);
     private static final double STIFFNESS = 50000;
     private static final double DAMPING = 1000;
@@ -52,7 +52,7 @@ public class FixedGripBlockEntity extends SmartBlockEntity implements BlockEntit
     private long constraintCreated;
     private final Vector3d constraintRotationPoint = new Vector3d();
 
-    public FixedGripBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
+    public CableGripBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
     }
 
@@ -236,8 +236,8 @@ public class FixedGripBlockEntity extends SmartBlockEntity implements BlockEntit
     }
 
     private void updateCollision(boolean attached) {
-        if (level != null && getBlockState().getValue(FixedGripBlock.ATTACHED) != attached)
-            level.setBlock(worldPosition, getBlockState().setValue(FixedGripBlock.ATTACHED, attached), 3);
+        if (level != null && getBlockState().getValue(CableGripBlock.ATTACHED) != attached)
+            level.setBlock(worldPosition, getBlockState().setValue(CableGripBlock.ATTACHED, attached), 3);
     }
 
     private void clearConstraint() {

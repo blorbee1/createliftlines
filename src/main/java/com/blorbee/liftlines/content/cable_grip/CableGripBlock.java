@@ -1,4 +1,4 @@
-package com.blorbee.liftlines.content.fixed_grip;
+package com.blorbee.liftlines.content.cable_grip;
 
 import com.blorbee.liftlines.registry.CLLBlockEntityTypes;
 import com.simibubi.create.foundation.block.IBE;
@@ -13,7 +13,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-public class FixedGripBlock extends Block implements IBE<FixedGripBlockEntity> {
+public class CableGripBlock extends Block implements IBE<CableGripBlockEntity> {
     public static final BooleanProperty ATTACHED = BooleanProperty.create("attached");
     private static final VoxelShape SHAPE = Shapes.or(
         Block.box(0, 0, 0, 16, 2, 16),
@@ -30,7 +30,7 @@ public class FixedGripBlock extends Block implements IBE<FixedGripBlockEntity> {
         return state.getValue(ATTACHED) ? Block.box(0, 0, 0, 16, 2, 16) : SHAPE;
     }
 
-    public FixedGripBlock(Properties properties) {
+    public CableGripBlock(Properties properties) {
         super(properties);
         registerDefaultState(stateDefinition.any().setValue(ATTACHED, false));
     }
@@ -41,12 +41,12 @@ public class FixedGripBlock extends Block implements IBE<FixedGripBlockEntity> {
     }
 
     @Override
-    public Class<FixedGripBlockEntity> getBlockEntityClass() {
-        return FixedGripBlockEntity.class;
+    public Class<CableGripBlockEntity> getBlockEntityClass() {
+        return CableGripBlockEntity.class;
     }
 
     @Override
-    public BlockEntityType<? extends FixedGripBlockEntity> getBlockEntityType() {
-        return CLLBlockEntityTypes.FIXED_GRIP.get();
+    public BlockEntityType<? extends CableGripBlockEntity> getBlockEntityType() {
+        return CLLBlockEntityTypes.CABLE_GRIP.get();
     }
 }

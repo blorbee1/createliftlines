@@ -10,7 +10,7 @@ import com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlockEntity;
 import com.blorbee.liftlines.content.cable.CableLoopPosition;
 import net.minecraft.ChatFormatting;
 import com.blorbee.liftlines.content.cable.CableLoadDeflection;
-import com.blorbee.liftlines.content.fixed_grip.FixedGripBlockEntity;
+import com.blorbee.liftlines.content.cable_grip.CableGripBlockEntity;
 import com.blorbee.liftlines.content.cable_wheel.client.CableRenderEvents;
 import net.createmod.catnip.platform.CatnipServices;
 import com.simibubi.create.content.kinetics.base.IRotate;
@@ -96,13 +96,13 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
     }
 
     private record GripLoad(UUID carriageId, Vector3d position, double mass, long tick, double travel, boolean blocked) {}
-    private final Map<FixedGripBlockEntity, GripLoad> gripLoads = new WeakHashMap<>();
+    private final Map<CableGripBlockEntity, GripLoad> gripLoads = new WeakHashMap<>();
     private final List<CableLoadDeflection> leftLoads = new ArrayList<>();
     private final List<CableLoadDeflection> rightLoads = new ArrayList<>();
     private int[] overloadTicks = new int[0];
     private List<CableRoute.Pair> sheaves = List.of();
 
-    public void reportGripLoad(FixedGripBlockEntity grip, UUID carriageId, Vector3dc position, double mass, boolean blocked) {
+    public void reportGripLoad(CableGripBlockEntity grip, UUID carriageId, Vector3dc position, double mass, boolean blocked) {
         if (level != null && !level.isClientSide && cableOwner)
             gripLoads.put(grip, new GripLoad(carriageId, new Vector3d(position), mass, level.getGameTime(), cableTravel, blocked));
     }
@@ -122,7 +122,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         return loads;
     }
 
-    public boolean hasGripNear(CablePath path, double position, @Nullable FixedGripBlockEntity excluded) {
+    public boolean hasGripNear(CablePath path, double position, @Nullable CableGripBlockEntity excluded) {
         if (path.length() <= 0)
             return false;
         for (var entry : gripLoads.entrySet()) {

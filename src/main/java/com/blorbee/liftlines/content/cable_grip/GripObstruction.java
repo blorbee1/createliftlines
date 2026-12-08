@@ -1,4 +1,4 @@
-package com.blorbee.liftlines.content.fixed_grip;
+package com.blorbee.liftlines.content.cable_grip;
 
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlock;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelPartBlock;
