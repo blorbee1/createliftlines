@@ -40,7 +40,7 @@ public class CreateLiftLines {
         CLLBlocks.register();
         CLLBlockEntityTypes.register();
         CLLItems.register();
-        CLLCreativeTab.registerAeronauticsSections();
+        CLLCreativeTab.register(modEventBus);
 
         modEventBus.addListener(EventPriority.HIGHEST, CLLDatagen::gatherData);
 

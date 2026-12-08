@@ -1,32 +1,29 @@
 package com.blorbee.liftlines.registry;
 
 import com.blorbee.liftlines.CreateLiftLines;
-import dev.simulated_team.simulated.registrate.SimulatedRegistrate;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.Item;
-
-import java.util.function.Supplier;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.CreativeModeTab;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 public final class CLLCreativeTab {
-    private static final ResourceLocation SIMULATED_SECTION = ResourceLocation.fromNamespaceAndPath("simulated", "simulated");
-    private static boolean sectionsInitialized = false;
+    private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, CreateLiftLines.MOD_ID);
 
-    public static void registerAeronauticsSections() {
-        if (sectionsInitialized)
-            return;
+    public static final DeferredHolder<CreativeModeTab, CreativeModeTab> LIFT_LINES = TABS.register("lift_lines", () -> CreativeModeTab.builder()
+        .title(Component.translatable("itemGroup.liftlines"))
+        .icon(CLLBlocks.CABLE_WHEEL::asStack)
+        .displayItems((parameters, output) -> {
+            output.accept(CLLBlocks.CABLE_WHEEL);
+            output.accept(CLLBlocks.TOWER_SHEAVE);
+            output.accept(CLLBlocks.CABLE_GRIP);
+            output.accept(CLLItems.IRON_CABLE);
+            output.accept(CLLItems.REINFORCED_CABLE);
+        })
+        .build());
 
-        registerSectionItem(SIMULATED_SECTION, CreateLiftLines.path("cable_wheel"), CLLBlocks.CABLE_WHEEL::asItem);
-        registerSectionItem(SIMULATED_SECTION, CreateLiftLines.path("tower_sheave"), CLLBlocks.TOWER_SHEAVE::asItem);
-        registerSectionItem(SIMULATED_SECTION, CreateLiftLines.path("cable_grip"), CLLBlocks.CABLE_GRIP::asItem);
-        registerSectionItem(SIMULATED_SECTION, CreateLiftLines.path("iron_cable"), CLLItems.IRON_CABLE::asItem);
-        registerSectionItem(SIMULATED_SECTION, CreateLiftLines.path("reinforced_cable"), CLLItems.REINFORCED_CABLE::asItem);
-
-        sectionsInitialized = true;
-    }
-
-    private static void registerSectionItem(ResourceLocation sectionId, ResourceLocation itemPath, Supplier<Item> itemSupplier) {
-        SimulatedRegistrate.TAB_ITEMS.add(itemSupplier);
-        SimulatedRegistrate.ITEM_TO_SECTION.put(itemPath, sectionId);
+    public static void register(IEventBus modEventBus) {
+        TABS.register(modEventBus);
     }
 }
-

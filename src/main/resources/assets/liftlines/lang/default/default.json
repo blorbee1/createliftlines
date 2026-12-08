@@ -32,5 +32,7 @@
   "liftlines.cable.error.sublevel_unsupported": "Cable connections to sublevels are not supported.",
   "liftlines.cable.error.not_enough_cable": "Not enough matching cable to build this loop.",
   "liftlines.cable.error.wheel_unloaded": "The connected cable wheel is unloaded.",
-  "liftlines.cable.valid_connection": "Valid cable route."
+  "liftlines.cable.valid_connection": "Valid cable route.",
+  "itemGroup.liftlines": "Create: Lift Lines",
+  "itemGroup.section.liftlines": "Lift Lines"
 }
