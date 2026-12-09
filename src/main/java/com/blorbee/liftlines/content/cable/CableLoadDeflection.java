@@ -8,6 +8,8 @@ import java.util.List;
 
 public class CableLoadDeflection {
     private static final double DEFLECTION_PER_MASS_BLOCK = 0.005;
+    private static final double DISTANCE_SAG_START = 8.0;
+    private static final double DISTANCE_SAG_PER_BLOCK = 0.0125;
     private static final double RESPONSE = 0.2;
     private double[] deflection = new double[0];
 
@@ -28,6 +30,7 @@ public class CableLoadDeflection {
             return points;
 
         double length = start.distance(end);
+        double distanceSag = Math.max(0, Math.sqrt(horizontalSquared) - DISTANCE_SAG_START) * DISTANCE_SAG_PER_BLOCK;
         double[] targets = new double[points.size()];
         for (Load load : loads) {
             if (!Double.isFinite(load.mass()) || load.mass() <= 0)
@@ -51,7 +54,9 @@ public class CableLoadDeflection {
 
         List<Vector3d> result = new ArrayList<>(points.size());
         for (int i = 0; i < points.size(); i++) {
-            double target = Math.min(targets[i], length * strength.maxDeflectionFraction());
+            double position = (double) i / (points.size() - 1);
+            double unloadedSag = distanceSag * 4 * position * (1 - position);
+            double target = unloadedSag + Math.min(targets[i], length * strength.maxDeflectionFraction());
             deflection[i] += (target - deflection[i]) * RESPONSE;
             result.add(new Vector3d(points.get(i)).add(0, -deflection[i], 0));
         }
