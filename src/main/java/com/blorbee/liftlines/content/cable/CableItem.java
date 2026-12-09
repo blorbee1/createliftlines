@@ -139,6 +139,10 @@ public class CableItem extends Item {
             message(player, "liftlines.cable.error.wheel_in_use");
             return InteractionResult.CONSUME;
         }
+        if (first.getBlockState().getBlock() != second.getBlockState().getBlock()) {
+            message(player, "liftlines.cable.error.wheel_mismatch");
+            return InteractionResult.CONSUME;
+        }
         if (first.getSpeed() != 0 && second.getSpeed() != 0 && first.getSpeed() != second.getSpeed()) {
             message(player, "liftlines.cable.error.speed_conflict");
             return InteractionResult.CONSUME;
@@ -152,7 +156,7 @@ public class CableItem extends Item {
 
         if (selected.sheaves().isEmpty() &&
             Math.hypot(pos.getX() - selected.first().getX(), pos.getZ() - selected.first().getZ())
-                < CableWheelBlockEntity.CABLE_RADIUS * 2 + CableWheelBlockEntity.GUIDE_LENGTH * 2) {
+                < first.getCableRadius() * 2 + CableWheelBlockEntity.GUIDE_LENGTH * 2) {
             message(player, "liftlines.cable.error.wheels_too_close");
             return InteractionResult.CONSUME;
         }
@@ -160,7 +164,7 @@ public class CableItem extends Item {
         if (player == null)
             return InteractionResult.CONSUME;
 
-        int cost = CableRoute.cableCost(selected.first(), pos, validation.pairs());
+        int cost = CableRoute.cableCost(selected.first(), pos, validation.pairs(), first.getCableRadius());
         boolean infinite = player.getAbilities().instabuild;
 
         if (!infinite && !ChainConveyorBlockEntity.getChainsFromInventory(player, stack, cost, true)) {

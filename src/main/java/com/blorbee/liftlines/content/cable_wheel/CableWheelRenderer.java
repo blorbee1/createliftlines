@@ -41,8 +41,8 @@ public class CableWheelRenderer extends KineticBlockEntityRenderer<CableWheelBlo
             return;
         }
 
-        double partialTravel = be.isCableBlocked() ? 0 : partialTicks * be.getSpeed() * Math.PI / 600 * CableWheelBlockEntity.CABLE_RADIUS;
-        float angle = (float) (((be.getCableTravel() + partialTravel) / CableWheelBlockEntity.CABLE_RADIUS) % (Math.PI * 2));
+        double partialTravel = be.isCableBlocked() ? 0 : partialTicks * be.getSpeed() * Math.PI / 600 * be.getCableRadius();
+        float angle = (float) (((be.getCableTravel() + partialTravel) / be.getCableRadius()) % (Math.PI * 2));
         kineticRotationTransform(model, be, Direction.Axis.Y, angle, light).renderInto(pose, buffer.getBuffer(RenderType.cutoutMipped()));
     }
 
@@ -58,7 +58,7 @@ public class CableWheelRenderer extends KineticBlockEntityRenderer<CableWheelBlo
 
         VertexConsumer vertices = buffer.getBuffer(RenderType.cutout());
         SuperByteBuffer knot = CachedBuffers.partialFacing(CLLPartialModels.CABLE_KNOT, state, Direction.NORTH);
-        double phase = be.getCablePhase() + (be.isCableBlocked() ? 0 : partialTicks * be.getSpeed() * Math.PI / 600 * CableWheelBlockEntity.CABLE_RADIUS);
+        double phase = be.getCablePhase() + (be.isCableBlocked() ? 0 : partialTicks * be.getSpeed() * Math.PI / 600 * be.getCableRadius());
 
         List<Vector3d> loop = be.createCablePath(left, right).points();
 

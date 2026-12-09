@@ -16,6 +16,7 @@ public final class CLLCreativeTab {
         .icon(CLLBlocks.CABLE_WHEEL::asStack)
         .displayItems((parameters, output) -> {
             output.accept(CLLBlocks.CABLE_WHEEL);
+            output.accept(CLLBlocks.LARGE_CABLE_WHEEL);
             output.accept(CLLBlocks.TOWER_SHEAVE);
             output.accept(CLLBlocks.CABLE_GRIP);
             output.accept(CLLItems.IRON_CABLE);

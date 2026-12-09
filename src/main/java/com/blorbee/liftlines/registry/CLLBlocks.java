@@ -34,6 +34,15 @@ public final class CLLBlocks {
                         .build()))
             .register();
 
+    public static final BlockEntry<CableWheelPartBlock> LARGE_CABLE_WHEEL_PART =
+        REGISTRATE.block("large_cable_wheel_part", p -> new CableWheelPartBlock(p, 3))
+            .clientExtension(() -> CableWheelPartBlock.RenderProperties::new)
+            .initialProperties(SharedProperties::stone)
+            .properties(p -> p.noOcclusion().noLootTable())
+            .blockstate((c, p) -> p.getVariantBuilder(c.get()).forAllStates(state ->
+                ConfiguredModel.builder().modelFile(p.models().getExistingFile(p.mcLoc("block/air"))).build()))
+            .register();
+
     public static final BlockEntry<CableWheelBlock> CABLE_WHEEL =
         REGISTRATE.block("cable_wheel", CableWheelBlock::new)
             .initialProperties(SharedProperties::wooden)
@@ -59,6 +68,34 @@ public final class CLLBlocks {
                         .transform(ItemDisplayContext.THIRD_PERSON_LEFT_HAND).rotation(75, 225, 0).scale(0.22f).end()
                         .transform(ItemDisplayContext.GROUND).scale(0.22f).end()
                         .transform(ItemDisplayContext.FIXED).scale(0.22f).end().end())
+            .build()
+            .register();
+
+    public static final BlockEntry<CableWheelBlock> LARGE_CABLE_WHEEL =
+        REGISTRATE.block("large_cable_wheel", p -> new CableWheelBlock(p, 2.95, 2))
+            .initialProperties(SharedProperties::stone)
+            .properties(p -> p.mapColor(MapColor.METAL).noOcclusion())
+            .transform(TagGen.pickaxeOnly())
+            .blockstate((c, p) ->
+                p.getVariantBuilder(c.get()).forAllStates(state ->
+                    ConfiguredModel.builder().modelFile(p.models().getExistingFile(p.modLoc("block/large_cable_wheel/large_cable_wheel")))
+                        .rotationX(state.getValue(BlockStateProperties.AXIS) == Direction.Axis.Y ? 0 : 90)
+                        .rotationY(state.getValue(BlockStateProperties.AXIS) == Direction.Axis.X ? 90 : 0)
+                        .build()))
+            .onRegister(block -> BlockStressValues.IMPACTS.register(block, () -> 2.0))
+            .onRegister(CreateRegistrate.blockModel(() -> BracketedKineticBlockModel::new))
+            .lang("Large Cable Wheel")
+            .item(CableWheelBlockItem::new)
+            .model((c, p) ->
+                p.withExistingParent(c.getName(), p.modLoc("block/large_cable_wheel/large_cable_wheel"))
+                    .transforms()
+                        .transform(ItemDisplayContext.GUI).rotation(30, 225, 0).scale(0.16f).end()
+                        .transform(ItemDisplayContext.FIRST_PERSON_RIGHT_HAND).rotation(0, 45, 0).scale(0.16f).end()
+                        .transform(ItemDisplayContext.FIRST_PERSON_LEFT_HAND).rotation(0, 225, 0).scale(0.16f).end()
+                        .transform(ItemDisplayContext.THIRD_PERSON_RIGHT_HAND).rotation(75, 45, 0).scale(0.16f).end()
+                        .transform(ItemDisplayContext.THIRD_PERSON_LEFT_HAND).rotation(75, 225, 0).scale(0.16f).end()
+                        .transform(ItemDisplayContext.GROUND).scale(0.16f).end()
+                        .transform(ItemDisplayContext.FIXED).scale(0.16f).end().end())
             .build()
             .register();
 

@@ -26,15 +26,32 @@ import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 
 public class CableWheelBlock extends RotatedPillarKineticBlock implements IBE<CableWheelBlockEntity>, CableWheel {
+    private final double cableRadius;
+    private final int footprintRadius;
+
     public CableWheelBlock(Properties properties) {
+        this(properties, 2.10, 1);
+    }
+
+    public CableWheelBlock(Properties properties, double cableRadius, int footprintRadius) {
         super(properties);
+        this.cableRadius = cableRadius;
+        this.footprintRadius = footprintRadius;
+    }
+
+    public double getCableRadius() {
+        return cableRadius;
+    }
+
+    public int getFootprintRadius() {
+        return footprintRadius;
     }
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         Level level = context.getLevel();
         BlockPos pos = context.getClickedPos();
-        for (int x = -1; x <= 1; x++) for (int z = -1; z <= 1; z++) {
+        for (int x = -footprintRadius; x <= footprintRadius; x++) for (int z = -footprintRadius; z <= footprintRadius; z++) {
             if (x == 0 && z == 0)
                 continue;
             if (!level.getBlockState(pos.offset(x, 0, z)).canBeReplaced())
@@ -73,15 +90,26 @@ public class CableWheelBlock extends RotatedPillarKineticBlock implements IBE<Ca
 
     @Override
     public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
-        for (int x = -1; x <= 1; x++) {
-            for (int z = -1; z <= 1; z++) {
+        if (footprintRadius == 2) {
+            for (int x = -3; x <= 3; x++) for (int z = -3; z <= 3; z++) {
+                if (Math.abs(x) != 3 && Math.abs(z) != 3)
+                    continue;
+                BlockPos partPos = pos.offset(x, 0, z);
+                BlockState part = level.getBlockState(partPos);
+                if (part.getBlock() instanceof CableWheelPartBlock && CableWheelPartBlock.getWheelPos(partPos, part).equals(pos))
+                    level.removeBlock(partPos, false);
+            }
+        }
+
+        for (int x = -footprintRadius; x <= footprintRadius; x++) {
+            for (int z = -footprintRadius; z <= footprintRadius; z++) {
                 if (x == 0 && z == 0)
                     continue;
 
                 BlockPos partPos = pos.offset(x, 0, z);
-                BlockState part = CLLBlocks.CABLE_WHEEL_PART.getDefaultState()
-                    .setValue(CableWheelPartBlock.OFFSET_X, x + 1)
-                    .setValue(CableWheelPartBlock.OFFSET_Z, z + 1);
+                BlockState part = (footprintRadius == 1 ? CLLBlocks.CABLE_WHEEL_PART : CLLBlocks.LARGE_CABLE_WHEEL_PART).getDefaultState()
+                    .setValue(CableWheelPartBlock.OFFSET_X, x + (footprintRadius == 1 ? 1 : 3))
+                    .setValue(CableWheelPartBlock.OFFSET_Z, z + (footprintRadius == 1 ? 1 : 3));
 
                 if (level.getBlockState(partPos).equals(part))
                     continue;
@@ -107,8 +135,8 @@ public class CableWheelBlock extends RotatedPillarKineticBlock implements IBE<Ca
         super.onRemove(state, level, pos, newState, moving);
 
         if (!level.isClientSide && !state.is(newState.getBlock())) {
-            for (int x = -1; x <= 1; x++) {
-                for (int z = -1; z <= 1; z++) {
+            for (int x = -footprintRadius; x <= footprintRadius; x++) {
+                for (int z = -footprintRadius; z <= footprintRadius; z++) {
                     if (x == 0 && z == 0)
                         continue;
 

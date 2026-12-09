@@ -1,0 +1,14 @@
+{
+    "loader": "neoforge:obj",
+    "parent": "create:block/large_wheels",
+    "model": "liftlines:models/block/large_cable_wheel/large_cable_wheel.obj",
+    "textures": {
+        "0": "create:block/cogwheel_axis",
+        "3": "create:block/axis_top",
+        "4": "create:block/dark_metal_block",
+        "5": "create:block/flywheel",
+        "particle": "create:block/industrial_iron_block"
+    },
+    "flip_v": true,
+    "ambient_occlusion": false
+}

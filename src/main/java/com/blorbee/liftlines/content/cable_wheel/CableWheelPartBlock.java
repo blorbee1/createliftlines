@@ -1,6 +1,5 @@
 package com.blorbee.liftlines.content.cable_wheel;
 
-import com.blorbee.liftlines.registry.CLLBlocks;
 import com.blorbee.liftlines.content.cable.CableShearing;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.InteractionHand;
@@ -22,12 +21,17 @@ import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.client.extensions.common.IClientBlockExtensions;
 
 public class CableWheelPartBlock extends Block implements IProxyHoveringInformation {
-    public static final IntegerProperty OFFSET_X = IntegerProperty.create("offset_x", 0, 2);
-    public static final IntegerProperty OFFSET_Z = IntegerProperty.create("offset_z", 0, 2);
+    public static final IntegerProperty OFFSET_X = IntegerProperty.create("offset_x", 0, 6);
+    public static final IntegerProperty OFFSET_Z = IntegerProperty.create("offset_z", 0, 6);
 
-    public CableWheelPartBlock(Properties properties) {
+    private final int offset;
+
+    public CableWheelPartBlock(Properties properties) { this(properties, 1); }
+
+    public CableWheelPartBlock(Properties properties, int offset) {
         super(properties);
-        registerDefaultState(defaultBlockState().setValue(OFFSET_X, 1).setValue(OFFSET_Z, 1));
+        this.offset = offset;
+        registerDefaultState(defaultBlockState().setValue(OFFSET_X, offset).setValue(OFFSET_Z, offset));
     }
 
     @Override
@@ -36,13 +40,14 @@ public class CableWheelPartBlock extends Block implements IProxyHoveringInformat
     }
 
     public static BlockPos getWheelPos(BlockPos pos, BlockState state) {
-        return pos.offset(1 - state.getValue(OFFSET_X), 0, 1 - state.getValue(OFFSET_Z));
+        int offset = ((CableWheelPartBlock) state.getBlock()).offset;
+        return pos.offset(offset - state.getValue(OFFSET_X), 0, offset - state.getValue(OFFSET_Z));
     }
 
     @Override
     public BlockPos getInformationSource(Level level, BlockPos pos, BlockState state) {
         BlockPos wheel = getWheelPos(pos, state);
-        return level.getBlockState(wheel).is(CLLBlocks.CABLE_WHEEL.get()) ? wheel : pos;
+        return level.getBlockState(wheel).getBlock() instanceof CableWheelBlock ? wheel : pos;
     }
 
     @Override public RenderShape getRenderShape(BlockState state) {
@@ -51,7 +56,7 @@ public class CableWheelPartBlock extends Block implements IProxyHoveringInformat
 
     @Override
     public ItemStack getCloneItemStack(BlockState state, HitResult target, LevelReader level, BlockPos pos, Player player) {
-        return CLLBlocks.CABLE_WHEEL.asStack();
+        return new ItemStack(level.getBlockState(getWheelPos(pos, state)).getBlock());
     }
 
     public static class RenderProperties implements IClientBlockExtensions {
@@ -65,7 +70,7 @@ public class CableWheelPartBlock extends Block implements IProxyHoveringInformat
         public boolean addHitEffects(BlockState state, Level level, HitResult target, ParticleEngine manager) {
             if (target instanceof BlockHitResult hit) {
                 BlockPos wheel = getWheelPos(hit.getBlockPos(), state);
-                if (level.getBlockState(wheel).is(CLLBlocks.CABLE_WHEEL.get()))
+                if (level.getBlockState(wheel).getBlock() instanceof CableWheelBlock)
                     manager.crack(wheel, hit.getDirection());
                 return true;
             }
@@ -82,7 +87,7 @@ public class CableWheelPartBlock extends Block implements IProxyHoveringInformat
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
         if (!level.isClientSide && player.getAbilities().instabuild) {
             BlockPos wheel = getWheelPos(pos, state);
-            if (level.getBlockState(wheel).is(CLLBlocks.CABLE_WHEEL.get()))
+            if (level.getBlockState(wheel).getBlock() instanceof CableWheelBlock)
                 level.destroyBlock(wheel, false);
         }
         return super.playerWillDestroy(level, pos, state, player);
@@ -92,8 +97,11 @@ public class CableWheelPartBlock extends Block implements IProxyHoveringInformat
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
         if (!level.isClientSide && !state.is(newState.getBlock())) {
             BlockPos wheel = getWheelPos(pos, state);
-            if (level.getBlockState(wheel).is(CLLBlocks.CABLE_WHEEL.get()))
-                level.destroyBlock(wheel, true);
+            if (level.getBlockState(wheel).getBlock() instanceof CableWheelBlock block) {
+                int radius = block.getFootprintRadius();
+                if (Math.abs(pos.getX() - wheel.getX()) <= radius && Math.abs(pos.getZ() - wheel.getZ()) <= radius)
+                    level.destroyBlock(wheel, true);
+            }
         }
         super.onRemove(state, level, pos, newState, moving);
     }

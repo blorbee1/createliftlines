@@ -85,6 +85,9 @@ public final class CableRoutePreview {
             ) {
                 valid = false;
                 error = "liftlines.cable.error.wheel_in_use";
+            } else if (first.getBlockState().getBlock() != second.getBlockState().getBlock()) {
+                valid = false;
+                error = "liftlines.cable.error.wheel_mismatch";
             } else if (first.getSpeed() != 0 && second.getSpeed() != 0 && first.getSpeed() != second.getSpeed()) {
                 valid = false;
                 error = "liftlines.cable.error.speed_conflict";
@@ -92,7 +95,7 @@ public final class CableRoutePreview {
 
             if (route != null && route.isEmpty()) {
                 double horizontal = Math.hypot(hovered.getX() - selection.first().getX(), hovered.getZ() - selection.first().getZ());
-                if (horizontal < CableWheelBlockEntity.CABLE_RADIUS * 2 + CableWheelBlockEntity.GUIDE_LENGTH * 2) {
+                if (horizontal < CableRoute.radius(level, selection.first()) * 2 + CableWheelBlockEntity.GUIDE_LENGTH * 2) {
                     valid = false;
                     error = "liftlines.cable.error.wheels_too_close";
                 }
@@ -100,7 +103,7 @@ public final class CableRoutePreview {
         }
 
         if (valid && candidateWheel && !minecraft.player.getAbilities().instabuild) {
-            int cost = CableRoute.cableCost(selection.first(), endpoint, route);
+            int cost = CableRoute.cableCost(selection.first(), endpoint, route, CableRoute.radius(level, selection.first()));
             boolean enough = ChainConveyorBlockEntity.getChainsFromInventory(minecraft.player, stack, cost, true);
             BlueprintOverlayRenderer.displayChainRequirements(stack.getItem(), cost, enough);
             if (!enough) {
@@ -135,11 +138,11 @@ public final class CableRoutePreview {
             Outliner.getInstance().showAABB("liftlines_sheave_invalid", new AABB(hovered)).lineWidth(1 / 16f).colored(INVALID);
 
         if (endpoint != null && valid) {
-            CableRoute.Spans spans = CableRoute.spans(selection.first(), endpoint, route);
+            CableRoute.Spans spans = CableRoute.spans(selection.first(), endpoint, route, CableRoute.radius(level, selection.first()));
             List<Vector3d> left = flatten(spans.left());
             List<Vector3d> right = flatten(spans.right());
 
-            draw(level, minecraft, CablePath.create(selection.first(), endpoint, route, left, right).points(), color);
+            draw(level, minecraft, CablePath.create(selection.first(), endpoint, route, left, right, CableRoute.radius(level, selection.first())).points(), color);
         } else if (!route.isEmpty()) {
             Vector3d last = route.getLast().center();
             Vector3d before = route.size() == 1 ? CableRoute.wheelCenter(selection.first()) : route.get(route.size() - 2).center();
@@ -147,7 +150,7 @@ public final class CableRoutePreview {
             Vector3d end = new Vector3d(last).fma(8, forward);
             BlockPos placeholder = BlockPos.containing(end.x, end.y, end.z);
 
-            CableRoute.Spans spans = CableRoute.spans(selection.first(), placeholder, route);
+            CableRoute.Spans spans = CableRoute.spans(selection.first(), placeholder, route, CableRoute.radius(level, selection.first()));
             draw(level, minecraft, flatten(spans.left().subList(0, route.size())), color);
             draw(level, minecraft, flatten(spans.right().subList(0, route.size())), color);
         }
@@ -159,7 +162,7 @@ public final class CableRoutePreview {
 
             if (forward.lengthSquared() > 1e-8) {
                 forward.normalize();
-                Vector3d side = new Vector3d(-forward.z, 0, forward.x).mul(CableWheelBlockEntity.CABLE_RADIUS);
+                Vector3d side = new Vector3d(-forward.z, 0, forward.x).mul(CableRoute.radius(level, selection.first()));
 
                 draw(level, minecraft, List.of(new Vector3d(from).add(side), new Vector3d(to).add(side)), INVALID);
                 draw(level, minecraft, List.of(new Vector3d(from).sub(side), new Vector3d(to).sub(side)), INVALID);
@@ -179,8 +182,8 @@ public final class CableRoutePreview {
             Vector3d previous = null;
             for (int i = 0; i <= 8; i++) {
                 double angle = Math.PI * 2 * i / 8 - Math.PI / 8;
-                Vector3d point = new Vector3d(center.x + Math.cos(angle) * CableWheelBlockEntity.CABLE_RADIUS,
-                    pos.getY() + .125 + y * .75, center.z + Math.sin(angle) * CableWheelBlockEntity.CABLE_RADIUS);
+                Vector3d point = new Vector3d(center.x + Math.cos(angle) * CableRoute.radius(level, pos),
+                    pos.getY() + .125 + y * .75, center.z + Math.sin(angle) * CableRoute.radius(level, pos));
 
                 if (previous != null)
                     showLine(previous, point, color);

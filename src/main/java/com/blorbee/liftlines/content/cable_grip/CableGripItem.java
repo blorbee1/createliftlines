@@ -154,7 +154,7 @@ public class CableGripItem extends BlockItem {
             subLevel.updateLastPose();
 
             if (tangent.lengthSquared() > 1e-8) {
-                tangent.normalize().mul(selected.getSpeed() * Math.PI / 600 * CableWheelBlockEntity.CABLE_RADIUS * 20);
+                tangent.normalize().mul(selected.getSpeed() * Math.PI / 600 * selected.getCableRadius() * 20);
                 physics.getPipeline().addLinearAndAngularVelocity(subLevel, tangent, new Vector3d());
             }
         }

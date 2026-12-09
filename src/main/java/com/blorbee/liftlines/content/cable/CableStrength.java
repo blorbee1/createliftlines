@@ -2,7 +2,7 @@ package com.blorbee.liftlines.content.cable;
 
 public enum CableStrength {
     IRON(64, 1.0),
-    REINFORCED(240, 0.45);
+    REINFORCED(200, 0.45);
 
     private final double capacity;
 

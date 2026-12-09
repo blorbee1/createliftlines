@@ -21,10 +21,10 @@ public final class CablePath {
     }
 
     public static CablePath create(BlockPos first, BlockPos second, List<Vector3d> left, List<Vector3d> right) {
-        return create(first, second, List.of(), left, right);
+        return create(first, second, List.of(), left, right, CableWheelBlockEntity.CABLE_RADIUS);
     }
 
-    public static CablePath create(BlockPos first, BlockPos second, List<CableRoute.Pair> sheaves, List<Vector3d> left, List<Vector3d> right) {
+    public static CablePath create(BlockPos first, BlockPos second, List<CableRoute.Pair> sheaves, List<Vector3d> left, List<Vector3d> right, double radius) {
         if (left.size() < 2 || right.size() < 2 || first.getX() == second.getX() && first.getZ() == second.getZ() && sheaves.isEmpty())
             return new CablePath(List.of());
 
@@ -40,8 +40,8 @@ public final class CablePath {
         Vector3d startSide = new Vector3d(-startForward.z, 0, startForward.x);
         Vector3d endSide = new Vector3d(-endForward.z, 0, endForward.x);
 
-        List<Vector3d> startArc = arc(first, startSide, startForward, -1);
-        List<Vector3d> endArc = arc(second, endSide, endForward, 1);
+        List<Vector3d> startArc = arc(first, startSide, startForward, -1, radius);
+        List<Vector3d> endArc = arc(second, endSide, endForward, 1, radius);
 
         List<Vector3d> loop = new ArrayList<>();
         loop.add(startArc.getFirst());
@@ -57,13 +57,12 @@ public final class CablePath {
         return new CablePath(loop);
     }
 
-    private static List<Vector3d> arc(BlockPos wheel, Vector3d side, Vector3d forward, int outward) {
+    private static List<Vector3d> arc(BlockPos wheel, Vector3d side, Vector3d forward, int outward, double radius) {
         List<Vector3d> result = new ArrayList<>();
         Vector3d center = new Vector3d(wheel.getX() + 0.5, wheel.getY() + 0.5, wheel.getZ() + 0.5);
         for (int i = 0; i <= 16; i++) {
             double angle = Math.PI * i / 16;
-            result.add(new Vector3d(center).fma(CableWheelBlockEntity.CABLE_RADIUS * Math.cos(angle), side)
-                .fma(outward * CableWheelBlockEntity.CABLE_RADIUS * Math.sin(angle), forward));
+            result.add(new Vector3d(center).fma(radius * Math.cos(angle), side).fma(outward * radius * Math.sin(angle), forward));
         }
         return result;
     }

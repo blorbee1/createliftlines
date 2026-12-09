@@ -42,7 +42,7 @@ public class CableWheelBlockItem extends BlockItem {
 
         BlockPos pos = context.getClickedPos();
         Outliner.getInstance().showAABB(Pair.of("liftlines_cable_wheel", pos), new AABB(pos)
-                .inflate(1)
+                .inflate(((CableWheelBlock) ((CableWheelBlockItem) context.getItemInHand().getItem()).getBlock()).getFootprintRadius())
                 .deflate(0, 1, 0))
             .colored(0xFFff5d6c);
 

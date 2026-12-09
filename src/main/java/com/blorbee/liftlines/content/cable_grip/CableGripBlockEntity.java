@@ -148,7 +148,7 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
             ? container.physicsSystem().getPipeline().getLinearVelocity(subLevel, new Vector3d())
             : null;
         double progress = velocity != null ? velocity.dot(travelDirection) : 0;
-        double expectedSpeed = Math.abs(wheel.getSpeed() * Math.PI / 600 * CableWheelBlockEntity.CABLE_RADIUS * 20);
+        double expectedSpeed = Math.abs(wheel.getSpeed() * Math.PI / 600 * wheel.getCableRadius() * 20);
         boolean stalled = velocity != null && expectedSpeed > 1e-6 && progress < expectedSpeed * 0.15;
 
         if (settleTicks++ >= 20) {

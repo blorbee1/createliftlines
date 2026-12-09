@@ -11,7 +11,7 @@ import static com.blorbee.liftlines.CreateLiftLines.REGISTRATE;
 public final class CLLBlockEntityTypes {
     public static final BlockEntityEntry<CableWheelBlockEntity> CABLE_WHEEL = REGISTRATE
         .blockEntity("cable_wheel", CableWheelBlockEntity::new)
-        .validBlocks(CLLBlocks.CABLE_WHEEL)
+        .validBlocks(CLLBlocks.CABLE_WHEEL, CLLBlocks.LARGE_CABLE_WHEEL)
         .renderer(() -> CableWheelRenderer::new)
         .register();
 

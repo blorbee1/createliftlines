@@ -9,6 +9,8 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3d;
 
@@ -19,7 +21,10 @@ import java.util.List;
 import java.util.Set;
 
 public final class CableRoute {
-    public static final int SHEAVE_SPACING = (int) Math.round(CableWheelBlockEntity.CABLE_RADIUS * 2);
+    public static double radius(Level level, BlockPos wheel) {
+        return level.getBlockState(wheel).getBlock() instanceof com.blorbee.liftlines.content.cable_wheel.CableWheelBlock block
+            ? block.getCableRadius() : CableWheelBlockEntity.CABLE_RADIUS;
+    }
 
     public record Pair(BlockPos left, BlockPos right) {
         public Vector3d center() {
@@ -29,13 +34,13 @@ public final class CableRoute {
     }
 
     @Nullable
-    public static Pair findPair(Level level, BlockPos selected, Vector3d incoming) {
+    public static Pair findPair(Level level, BlockPos selected, Vector3d incoming, int spacing) {
         if (!level.isLoaded(selected) || !(level.getBlockState(selected).getBlock() instanceof TowerSheaveBlock))
             return null;
 
         BlockPos partner = null;
         for (Direction dir : Direction.Plane.HORIZONTAL) {
-            BlockPos candidate = selected.relative(dir, SHEAVE_SPACING);
+            BlockPos candidate = selected.relative(dir, spacing);
             if (!level.isLoaded(candidate))
                 continue;
 
@@ -119,12 +124,13 @@ public final class CableRoute {
         Vector3d previous = wheelCenter(first);
         Vector3d priorDirection = null;
         for (BlockPos selected : selections) {
-            Failure pairing = pairFailure(level, selected);
+            int spacing = (int) Math.round(radius(level, first) * 2);
+            Failure pairing = pairFailure(level, selected, spacing);
             if (pairing != null)
                 return Validation.fail(pairing);
 
             Vector3d guess = new Vector3d(selected.getX() + .5, selected.getY() + .5, selected.getZ() + .5).sub(previous);
-            Pair pair = findPair(level, selected, guess);
+            Pair pair = findPair(level, selected, guess, spacing);
 
             if (pair == null)
                 return Validation.fail(Failure.SPAN_TOO_SHORT);
@@ -182,15 +188,15 @@ public final class CableRoute {
             Vector3d endPoint = last == null ? new Vector3d(result.getLast().center()).add(new Vector3d(priorDirection).normalize().mul(8)) : wheelCenter(last);
             BlockPos end = last == null ? BlockPos.containing(endPoint.x, endPoint.y, endPoint.z) : last;
 
-            Spans spans = spans(first, end, result);
+            Spans spans = spans(first, end, result, radius(level, first));
             int count = last == null ? spans.left().size() - 1 : spans.left().size();
 
             for (int i = 0; i < count; i++) {
-                Failure left = spanClearance(level, spans.left().get(i));
+                Failure left = spanClearance(level, spans.left().get(i), first, last);
                 if (left != null)
                     return Validation.fail(left);
 
-                Failure right = spanClearance(level, spans.right().get(i));
+                Failure right = spanClearance(level, spans.right().get(i), first, last);
                 if (right != null)
                     return Validation.fail(right);
             }
@@ -200,14 +206,14 @@ public final class CableRoute {
     }
 
     @Nullable
-    private static Failure pairFailure(Level level, BlockPos selected) {
+    private static Failure pairFailure(Level level, BlockPos selected, int spacing) {
         if (!level.isLoaded(selected) || !(level.getBlockState(selected).getBlock() instanceof TowerSheaveBlock))
             return Failure.SHEAVE_UNAVAILABLE;
 
         int partners = 0;
         boolean unloaded = false;
         for (Direction dir : Direction.Plane.HORIZONTAL) {
-            BlockPos candidate = selected.relative(dir, SHEAVE_SPACING);
+            BlockPos candidate = selected.relative(dir, spacing);
 
             if (!level.isLoaded(candidate)) {
                 unloaded = true;
@@ -253,7 +259,7 @@ public final class CableRoute {
     }
 
     @Nullable
-    private static Failure spanClearance(Level level, Span span) {
+    private static Failure spanClearance(Level level, Span span, BlockPos first, @Nullable BlockPos last) {
         Vector3d delta = new Vector3d(span.end()).sub(span.start());
         int count = Math.max(1, (int) Math.ceil(delta.length() * 4));
 
@@ -264,9 +270,15 @@ public final class CableRoute {
             if (!level.isLoaded(pos))
                 return Failure.SPAN_UNLOADED;
 
-            var state = level.getBlockState(pos);
-            var local = new Vec3(point.x - pos.getX(), point.y - pos.getY(), point.z - pos.getZ());
-            for (var box : state.getCollisionShape(level, pos).toAabbs()) {
+            BlockState state = level.getBlockState(pos);
+            if (state.getBlock() instanceof com.blorbee.liftlines.content.cable_wheel.CableWheelPartBlock) {
+                BlockPos owner = com.blorbee.liftlines.content.cable_wheel.CableWheelPartBlock.getWheelPos(pos, state);
+                if (owner.equals(first) || owner.equals(last))
+                    continue;
+            }
+
+            Vec3 local = new Vec3(point.x - pos.getX(), point.y - pos.getY(), point.z - pos.getZ());
+            for (AABB box : state.getCollisionShape(level, pos).toAabbs()) {
                 if (box.contains(local))
                     return Failure.SPAN_OBSTRUCTED;
             }
@@ -290,8 +302,8 @@ public final class CableRoute {
         return before == null || new Vector3d(before.x, 0, before.z).normalize().dot(new Vector3d(after.x, 0, after.z).normalize()) >= Math.cos(Math.toRadians(ServerConfig.MAX_CABLE_TURN.get()));
     }
 
-    public static int cableCost(BlockPos first, BlockPos last, List<Pair> sheaves) {
-        Spans route = spans(first, last, sheaves);
+    public static int cableCost(BlockPos first, BlockPos last, List<Pair> sheaves, double radius) {
+        Spans route = spans(first, last, sheaves, radius);
         List<Vector3d> left = new ArrayList<>();
         List<Vector3d> right = new ArrayList<>();
 
@@ -304,14 +316,14 @@ public final class CableRoute {
             right.add(span.end());
         }
 
-        double length = CablePath.create(first, last, sheaves, left, right).length();
+        double length = CablePath.create(first, last, sheaves, left, right, radius).length();
         return (int) Math.max(1, Math.round(length / ServerConfig.CABLE_LENGTH_PER_ITEM.get()));
     }
 
     public record Span(Vector3d start, Vector3d end) {}
     public record Spans(List<Span> left, List<Span> right) {}
 
-    public static Spans spans(BlockPos first, BlockPos last, List<Pair> sheaves) {
+    public static Spans spans(BlockPos first, BlockPos last, List<Pair> sheaves, double radius) {
         List<Vector3d> centers = new ArrayList<>();
         centers.add(wheelCenter(first));
         for (Pair pair : sheaves)
@@ -327,8 +339,8 @@ public final class CableRoute {
         Vector3d firstDirection = directions.getFirst();
         Vector3d lastDirection = directions.getLast();
 
-        Vector3d firstSide = new Vector3d(-firstDirection.z, 0, firstDirection.x).mul(CableWheelBlockEntity.CABLE_RADIUS);
-        Vector3d lastSide = new Vector3d(-lastDirection.z, 0, lastDirection.x).mul(CableWheelBlockEntity.CABLE_RADIUS);
+        Vector3d firstSide = new Vector3d(-firstDirection.z, 0, firstDirection.x).mul(radius);
+        Vector3d lastSide = new Vector3d(-lastDirection.z, 0, lastDirection.x).mul(radius);
         Vector3d leftStart = new Vector3d(centers.getFirst()).add(firstSide).fma(CableWheelBlockEntity.GUIDE_LENGTH, firstDirection);
         Vector3d rightStart = new Vector3d(centers.getFirst()).sub(firstSide).fma(CableWheelBlockEntity.GUIDE_LENGTH, firstDirection);
 

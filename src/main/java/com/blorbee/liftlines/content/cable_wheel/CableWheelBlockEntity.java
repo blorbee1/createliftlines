@@ -261,7 +261,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         return createCablePath(leftPoints, rightPoints);
     }
     public CablePath createCablePath(List<Vector3d> left, List<Vector3d> right) {
-        return CablePath.create(worldPosition, linkedPos, sheaves, left, right);
+        return CablePath.create(worldPosition, linkedPos, sheaves, left, right, getCableRadius());
     }
     public List<Vector3d> getLeftPoints() {
         return leftPoints;
@@ -274,6 +274,9 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
     }
     public List<Vector3d> getInterpolatedRightPoints(float partialTick) {
         return interpolate(previousRightPoints, rightPoints, snapshotInterpolation());
+    }
+    public double getCableRadius() {
+        return ((CableWheelBlock) getBlockState().getBlock()).getCableRadius();
     }
 
     private float snapshotInterpolation() {
@@ -332,7 +335,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
 
         double horizontal = Math.hypot(other.worldPosition.getX() - worldPosition.getX(), other.worldPosition.getZ() - worldPosition.getZ());
         List<CableRoute.Pair> route = CableRoute.validate(level, worldPosition, selections, other.worldPosition);
-        if (route == null || route.isEmpty() && horizontal < CABLE_RADIUS * 2 + GUIDE_LENGTH * 2)
+        if (route == null || route.isEmpty() && horizontal < getCableRadius() * 2 + GUIDE_LENGTH * 2)
             return false;
         if (getSpeed() != 0 && other.getSpeed() != 0 && getSpeed() != other.getSpeed())
             return false;
@@ -400,7 +403,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
                 return;
 
             if (!blockedByGrip) {
-                double step = getSpeed() * Math.PI / 600 * CABLE_RADIUS;
+                double step = getSpeed() * Math.PI / 600 * getCableRadius();
                 cableTravel += step;
                 if (cableOwner)
                     cablePhase = (cablePhase + step) % 1.0;
@@ -447,7 +450,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
 
         if (!hasActiveSpans()) {
             stopPhysics();
-            CableRoute.Spans spans = CableRoute.spans(worldPosition, linkedPos, sheaves);
+            CableRoute.Spans spans = CableRoute.spans(worldPosition, linkedPos, sheaves, getCableRadius());
 
             for (CableRoute.Span span : spans.left())
                 leftSpans.add(new CablePhysicsObject(span.start(), span.end(), 0));
@@ -473,7 +476,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         updateGripState(other);
         updateNetworkImpact();
 
-        double step = blockedByGrip ? 0 : getSpeed() * Math.PI / 600 * CABLE_RADIUS;
+        double step = blockedByGrip ? 0 : getSpeed() * Math.PI / 600 * getCableRadius();
         cableTravel += step;
         other.cableTravel = cableTravel;
         cablePhase = (cablePhase + step) % 1.0;
@@ -601,7 +604,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         List<Vector3d> left = leftPoints;
         List<Vector3d> right = rightPoints;
         if (left.size() < 2 || right.size() < 2) {
-            CableRoute.Spans spans = CableRoute.spans(worldPosition, linkedPos, sheaves);
+            CableRoute.Spans spans = CableRoute.spans(worldPosition, linkedPos, sheaves, getCableRadius());
             left = new ArrayList<>();
             right = new ArrayList<>();
             for (CableRoute.Span span : spans.left()) { left.add(span.start()); left.add(span.end()); }
@@ -853,7 +856,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
     }
 
     public AABB getWheelRenderBoundingBox() {
-        return new AABB(worldPosition).inflate(CABLE_RADIUS + 0.7, 1.0, CABLE_RADIUS + 0.7);
+        return new AABB(worldPosition).inflate(getCableRadius() + 0.7, 1.0, getCableRadius() + 0.7);
     }
 
     @Override
@@ -862,7 +865,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         if (!cableOwner || linkedPos == null)
             return box;
 
-        box = box.minmax(new AABB(linkedPos).inflate(CABLE_RADIUS + 0.7, 1.0, CABLE_RADIUS + 0.7));
+        box = box.minmax(new AABB(linkedPos).inflate(getCableRadius() + 0.7, 1.0, getCableRadius() + 0.7));
         for (Vector3dc point : leftPoints)
             box = box.minmax(new AABB(point.x() - 0.25, point.y() - 0.25, point.z() - 0.25, point.x() + 0.25, point.y() + 0.25, point.z() + 0.25));
         for (Vector3dc point : rightPoints)
