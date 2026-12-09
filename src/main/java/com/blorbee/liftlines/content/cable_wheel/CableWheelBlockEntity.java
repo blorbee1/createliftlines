@@ -11,6 +11,7 @@ import com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlockEntity;
 import com.blorbee.liftlines.content.cable.CableLoopPosition;
 import net.minecraft.ChatFormatting;
 import com.blorbee.liftlines.content.cable.CableLoadDeflection;
+import com.blorbee.liftlines.content.cable.CableWorldCollision;
 import com.blorbee.liftlines.content.cable_grip.CableGripBlockEntity;
 import com.blorbee.liftlines.content.cable_wheel.client.CableRenderEvents;
 import net.createmod.catnip.platform.CatnipServices;
@@ -53,6 +54,7 @@ import java.util.Collections;
 import java.util.WeakHashMap;
 import java.util.Map;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.UUID;
 import net.minecraft.world.level.Level;
 
@@ -542,10 +544,17 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         ResourceLocation type = ResourceLocation.tryParse(cableType);
         CableStrength strength = type != null && BuiltInRegistries.ITEM.get(type) instanceof CableItem cable
             ? cable.getStrength() : CableStrength.IRON;
+
+        Set<UUID> carriages = new HashSet<>();
+        for (GripLoad load : gripLoads.values())
+            carriages.add(load.carriageId());
+
         for (int i = 0; i < spans.size(); i++) {
             CablePhysicsObject span = spans.get(i);
             span.updateFromPhysics();
-            points.addAll(deflections.get(i).apply(copyPoints(span.getPoints()), loads, strength));
+            List<Vector3d> base = copyPoints(span.getPoints());
+            List<Vector3d> sagged = deflections.get(i).apply(base, loads, strength);
+            points.addAll(CableWorldCollision.resolve((ServerLevel) level, base, sagged, carriages));
         }
         return points;
     }
