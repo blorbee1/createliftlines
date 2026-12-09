@@ -81,10 +81,10 @@ public final class CableRoute {
         Failure(String key) { this.key = key; }
     }
 
-    public static Component errorMessage(String key) {
+    public static Component errorMessage(String key, CableStrength strength) {
         return switch (key) {
             case "liftlines.cable.error.too_many_sheaves" -> Component.translatable(key, ServerConfig.MAX_SHEAVE_PAIRS.get());
-            case "liftlines.cable.error.span_too_long" -> Component.translatable(key, ServerConfig.MAX_CABLE_SPAN.get());
+            case "liftlines.cable.error.span_too_long" -> Component.translatable(key, strength.maxSpan());
             case "liftlines.cable.error.span_too_short" -> Component.translatable(key, ServerConfig.MIN_CABLE_SPAN.get());
             case "liftlines.cable.error.turn_too_sharp" -> Component.translatable(key, ServerConfig.MAX_CABLE_TURN.get());
             case "liftlines.cable.error.span_too_steep" -> Component.translatable(key, ServerConfig.MAX_CABLE_INCLINE.get());
@@ -104,11 +104,11 @@ public final class CableRoute {
     }
 
     @Nullable
-    public static List<Pair> validate(Level level, BlockPos first, List<BlockPos> selections, @Nullable BlockPos last) {
-        return validateDetailed(level, first, selections, last).pairs();
+    public static List<Pair> validate(Level level, BlockPos first, List<BlockPos> selections, @Nullable BlockPos last, CableStrength strength) {
+        return validateDetailed(level, first, selections, last, strength).pairs();
     }
 
-    public static Validation validateDetailed(Level level, BlockPos first, List<BlockPos> selections, @Nullable BlockPos last) {
+    public static Validation validateDetailed(Level level, BlockPos first, List<BlockPos> selections, @Nullable BlockPos last, CableStrength strength) {
         if (Sable.HELPER.getContaining(level, first) != null || last != null && Sable.HELPER.getContaining(level, last) != null)
             return Validation.fail(Failure.SUBLEVEL_UNSUPPORTED);
 
@@ -141,7 +141,7 @@ public final class CableRoute {
 
             Vector3d next = pair.center();
             Vector3d delta = new Vector3d(next).sub(previous);
-            Failure spanError = spanFailure(delta);
+            Failure spanError = spanFailure(delta, strength);
 
             if (spanError != null)
                 return Validation.fail(spanError);
@@ -159,7 +159,7 @@ public final class CableRoute {
 
         if (last != null) {
             Vector3d delta = wheelCenter(last).sub(previous);
-            Failure spanError = spanFailure(delta);
+            Failure spanError = spanFailure(delta, strength);
 
             if (spanError != null)
                 return Validation.fail(spanError);
@@ -238,13 +238,13 @@ public final class CableRoute {
     }
 
     @Nullable
-    private static Failure spanFailure(Vector3d delta) {
+    private static Failure spanFailure(Vector3d delta, CableStrength strength) {
         double horizontalSquared = delta.x * delta.x + delta.z * delta.z;
         double minimum = ServerConfig.MIN_CABLE_SPAN.get();
 
         if (delta.length() < minimum || horizontalSquared < minimum * minimum)
             return Failure.SPAN_TOO_SHORT;
-        if (delta.length() > ServerConfig.MAX_CABLE_SPAN.get())
+        if (delta.length() > strength.maxSpan())
             return Failure.SPAN_TOO_LONG;
 
         double incline = Math.tan(Math.toRadians(ServerConfig.MAX_CABLE_INCLINE.get()));

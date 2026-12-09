@@ -4,6 +4,7 @@ import com.blorbee.liftlines.content.cable.CablePhysicsObject;
 import com.blorbee.liftlines.content.cable.CablePath;
 import com.blorbee.liftlines.content.cable.CableRoute;
 import com.blorbee.liftlines.content.cable.CableItem;
+import com.blorbee.liftlines.content.cable.CableStrength;
 import com.blorbee.liftlines.config.ServerConfig;
 import com.blorbee.liftlines.content.cable.CableSpanLoad;
 import com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlockEntity;
@@ -334,8 +335,12 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         )
             return false;
 
+        ResourceLocation cableLocation = ResourceLocation.tryParse(itemId);
+        if (cableLocation == null || !(BuiltInRegistries.ITEM.get(cableLocation) instanceof CableItem cable))
+            return false;
+
         double horizontal = Math.hypot(other.worldPosition.getX() - worldPosition.getX(), other.worldPosition.getZ() - worldPosition.getZ());
-        List<CableRoute.Pair> route = CableRoute.validate(level, worldPosition, selections, other.worldPosition);
+        List<CableRoute.Pair> route = CableRoute.validate(level, worldPosition, selections, other.worldPosition, cable.getStrength());
         if (route == null || route.isEmpty() && horizontal < getCableRadius() * 2 + GUIDE_LENGTH * 2)
             return false;
         if (getSpeed() != 0 && other.getSpeed() != 0 && getSpeed() != other.getSpeed())
@@ -535,12 +540,12 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
     private List<Vector3d> updateSpans(List<CablePhysicsObject> spans, List<CableLoadDeflection> deflections, List<CableLoadDeflection.Load> loads) {
         List<Vector3d> points = new ArrayList<>();
         ResourceLocation type = ResourceLocation.tryParse(cableType);
-        double multiplier = type != null && BuiltInRegistries.ITEM.get(type) instanceof CableItem cable
-            ? cable.getStrength().deflectionMultiplier() : 1.0;
+        CableStrength strength = type != null && BuiltInRegistries.ITEM.get(type) instanceof CableItem cable
+            ? cable.getStrength() : CableStrength.IRON;
         for (int i = 0; i < spans.size(); i++) {
             CablePhysicsObject span = spans.get(i);
             span.updateFromPhysics();
-            points.addAll(deflections.get(i).apply(copyPoints(span.getPoints()), loads, multiplier));
+            points.addAll(deflections.get(i).apply(copyPoints(span.getPoints()), loads, strength));
         }
         return points;
     }

@@ -110,7 +110,7 @@ public class CableItem extends Item {
         }
 
         if (sheave) {
-            List<CableRoute.Pair> existing = CableRoute.validate(level, selected.first(), selected.sheaves(), null);
+            List<CableRoute.Pair> existing = CableRoute.validate(level, selected.first(), selected.sheaves(), null, strength);
             if (existing != null) {
                 for (CableRoute.Pair pair : existing) {
                     if (pair.left().equals(pos) || pair.right().equals(pos))
@@ -120,7 +120,7 @@ public class CableItem extends Item {
 
             List<BlockPos> next = new ArrayList<>(selected.sheaves());
             next.add(pos.immutable());
-            CableRoute.Validation validation = CableRoute.validateDetailed(level, selected.first(), next, null);
+            CableRoute.Validation validation = CableRoute.validateDetailed(level, selected.first(), next, null, strength);
             if (!validation.valid()) {
                 message(player, validation.failure().key);
                 return InteractionResult.CONSUME;
@@ -148,7 +148,7 @@ public class CableItem extends Item {
             return InteractionResult.CONSUME;
         }
 
-        CableRoute.Validation validation = CableRoute.validateDetailed(level, selected.first(), selected.sheaves(), pos);
+        CableRoute.Validation validation = CableRoute.validateDetailed(level, selected.first(), selected.sheaves(), pos, strength);
         if (!validation.valid()) {
             message(player, validation.failure().key);
             return InteractionResult.CONSUME;
@@ -201,11 +201,11 @@ public class CableItem extends Item {
         else stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
     }
 
-    private static void message(Player player, String key) {
+    private void message(Player player, String key) {
         if (player == null)
             return;
 
         boolean error = key.contains(".error.") || key.endsWith("first_unavailable") || key.endsWith("select_first_wheel") || key.endsWith("invalid_route");
-        player.displayClientMessage(CableRoute.errorMessage(key).copy().withStyle(error ? ChatFormatting.RED : ChatFormatting.GREEN), true);
+        player.displayClientMessage(CableRoute.errorMessage(key, strength).copy().withStyle(error ? ChatFormatting.RED : ChatFormatting.GREEN), true);
     }
 }

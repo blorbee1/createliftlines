@@ -9,9 +9,16 @@ public class ServerConfig {
         .comment("Return the cable items at the overloaded span when a cable snaps. If false, snapping destroys them.")
         .define("dropCableOnSnap", false);
 
-    public static final ModConfigSpec.IntValue MAX_CABLE_SPAN = BUILDER
-        .comment("Maximum length in blocks between consecutive cable supports.")
+    public static final ModConfigSpec.IntValue MAX_IRON_CABLE_SPAN = BUILDER
+        .comment("Maximum iron cable length in blocks between consecutive cable supports.")
         .defineInRange("maxCableSpanLength", 64, 1, 250);
+    public static final ModConfigSpec.IntValue MAX_REINFORCED_CABLE_SPAN = BUILDER
+        .comment("Maximum reinforced cable length in blocks between consecutive supports.")
+        .defineInRange("maxReinforcedCableSpanLength", 64, 1, 250);
+    public static final ModConfigSpec.IntValue MAX_FLEXIBLE_CABLE_SPAN = BUILDER
+        .comment("Maximum flexible cable length in blocks between consecutive supports.")
+        .defineInRange("maxFlexibleCableSpanLength", 200, 1, 500);
+
     public static final ModConfigSpec.DoubleValue MIN_CABLE_SPAN = BUILDER
         .comment("Minimum horizontal distance in blocks between consecutive cable supports.")
         .defineInRange("minCableSpanLength", 3.0, 0.25, 64.0);

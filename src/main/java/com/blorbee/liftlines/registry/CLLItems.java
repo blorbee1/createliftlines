@@ -17,5 +17,10 @@ public final class CLLItems {
             .lang("Reinforced Cable")
             .register();
 
+    public static final ItemEntry<CableItem> FLEXIBLE_CABLE =
+        REGISTRATE.item("flexible_cable", p -> new CableItem(p, CableStrength.FLEXIBLE))
+            .lang("Flexible Cable")
+            .register();
+
     public static void register() {}
 }

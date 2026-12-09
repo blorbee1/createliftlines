@@ -21,6 +21,7 @@ public final class CLLCreativeTab {
             output.accept(CLLBlocks.CABLE_GRIP);
             output.accept(CLLItems.IRON_CABLE);
             output.accept(CLLItems.REINFORCED_CABLE);
+            output.accept(CLLItems.FLEXIBLE_CABLE);
         })
         .build());
 

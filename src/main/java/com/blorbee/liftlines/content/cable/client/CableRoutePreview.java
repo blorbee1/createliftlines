@@ -49,6 +49,7 @@ public final class CableRoutePreview {
         if (!(stack.getItem() instanceof CableItem))
             return;
 
+        CableItem cable = (CableItem) stack.getItem();
         CableItem.Selection selection = CableItem.selection(stack, level);
         if (selection == null || !level.isLoaded(selection.first()))
             return;
@@ -64,14 +65,14 @@ public final class CableRoutePreview {
         boolean candidateWheel = hovered != null && CableWheel.canConnect(level, hovered) && !hovered.equals(selection.first());
 
         List<BlockPos> chosen = new ArrayList<>(selection.sheaves());
-        List<CableRoute.Pair> selectedRoute = CableRoute.validate(level, selection.first(), chosen, null);
+        List<CableRoute.Pair> selectedRoute = CableRoute.validate(level, selection.first(), chosen, null, cable.getStrength());
 
         boolean alreadySelected = candidateSheave && selectedRoute != null && isSelected(selectedRoute, hovered);
         if (candidateSheave && !alreadySelected)
             chosen.add(hovered);
 
         BlockPos endpoint = candidateWheel ? hovered : null;
-        CableRoute.Validation validation = CableRoute.validateDetailed(level, selection.first(), chosen, endpoint);
+        CableRoute.Validation validation = CableRoute.validateDetailed(level, selection.first(), chosen, endpoint, cable.getStrength());
         List<CableRoute.Pair> route = validation.pairs();
 
         String error = validation.failure() == null ? "liftlines.cable.invalid_route" : validation.failure().key;
@@ -113,10 +114,10 @@ public final class CableRoutePreview {
         }
 
         if (!valid) {
-            route = CableRoute.validate(level, selection.first(), selection.sheaves(), null);
+            route = CableRoute.validate(level, selection.first(), selection.sheaves(), null, cable.getStrength());
             if (route == null) route = List.of();
             if ((candidateSheave || candidateWheel) && level.getGameTime() % 12 == 0)
-                minecraft.player.displayClientMessage(CableRoute.errorMessage(error).copy().withStyle(ChatFormatting.RED), true);
+                minecraft.player.displayClientMessage(CableRoute.errorMessage(error, cable.getStrength()).copy().withStyle(ChatFormatting.RED), true);
         }
 
         if (valid && (candidateSheave || candidateWheel) && level.getGameTime() % 12 == 0)
