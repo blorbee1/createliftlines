@@ -67,7 +67,12 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
         wheelPos = wheel.immutable();
         cableId = id;
         distance = position;
-        hasTravelReference = false;
+        if (level != null && level.getBlockEntity(wheel) instanceof CableWheelBlockEntity cableWheel && id.equals(cableWheel.getCableId())) {
+            lastCableTravel = cableWheel.getCableTravel();
+            hasTravelReference = true;
+        } else {
+            hasTravelReference = false;
+        }
         blocked = false;
         lagTicks = 0;
         settleTicks = 0;
@@ -174,10 +179,8 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
         if (constraint == null && !createConstraint(server, subLevel, target))
             return;
 
-        if (Math.abs(step) > 1e-8) {
-            if (container != null)
-                container.physicsSystem().getPipeline().applyLinearAndAngularImpulse(subLevel, new Vector3d(), new Vector3d(), true);
-        }
+        if (moving && !blocked && container != null)
+            container.physicsSystem().getPipeline().wakeUp(subLevel);
 
         Vector3d movement = new Vector3d(target).sub(constraintOrigin);
         constraint.setMotor(ConstraintJointAxis.LINEAR_X, movement.x, STIFFNESS, DAMPING, false, 0);
