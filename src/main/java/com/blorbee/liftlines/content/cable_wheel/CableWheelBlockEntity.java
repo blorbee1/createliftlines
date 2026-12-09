@@ -180,7 +180,8 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
     }
 
     private float roundedImpact() {
-        double impact = 2.0 * getCableLoad();
+        double loadMultiplier = ((CableWheelBlock) getBlockState().getBlock()).getLoadStressMultiplier();
+        double impact = 2.0 * (1 + loadMultiplier * (getCableLoad() - 1));
         double speed = Math.abs(getTheoreticalSpeed());
         return speed == 0 ? (float) Math.round(impact) : (float) (Math.round(impact * speed) / speed);
     }

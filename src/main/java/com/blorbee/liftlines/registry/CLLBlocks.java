@@ -72,7 +72,7 @@ public final class CLLBlocks {
             .register();
 
     public static final BlockEntry<CableWheelBlock> LARGE_CABLE_WHEEL =
-        REGISTRATE.block("large_cable_wheel", p -> new CableWheelBlock(p, 2.95, 2))
+        REGISTRATE.block("large_cable_wheel", p -> new CableWheelBlock(p, 2.95, 2, 1.4))
             .initialProperties(SharedProperties::stone)
             .properties(p -> p.mapColor(MapColor.METAL).noOcclusion())
             .transform(TagGen.pickaxeOnly())

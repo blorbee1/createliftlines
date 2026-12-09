@@ -28,15 +28,17 @@ import org.jetbrains.annotations.NotNull;
 public class CableWheelBlock extends RotatedPillarKineticBlock implements IBE<CableWheelBlockEntity>, CableWheel {
     private final double cableRadius;
     private final int footprintRadius;
+    private final double loadStressMultiplier;
 
     public CableWheelBlock(Properties properties) {
-        this(properties, 2.10, 1);
+        this(properties, 2.10, 1, 1.0);
     }
 
-    public CableWheelBlock(Properties properties, double cableRadius, int footprintRadius) {
+    public CableWheelBlock(Properties properties, double cableRadius, int footprintRadius, double loadStressMultiplier) {
         super(properties);
         this.cableRadius = cableRadius;
         this.footprintRadius = footprintRadius;
+        this.loadStressMultiplier = loadStressMultiplier;
     }
 
     public double getCableRadius() {
@@ -45,6 +47,10 @@ public class CableWheelBlock extends RotatedPillarKineticBlock implements IBE<Ca
 
     public int getFootprintRadius() {
         return footprintRadius;
+    }
+
+    public double getLoadStressMultiplier() {
+        return loadStressMultiplier;
     }
 
     @Override

@@ -1,6 +1,8 @@
 package com.blorbee.liftlines;
 
 import com.blorbee.liftlines.config.ServerConfig;
+import com.blorbee.liftlines.content.cable_wheel.CableWheelBlockItem;
+import com.blorbee.liftlines.content.cable_wheel.CableWheelKineticStats;
 import com.blorbee.liftlines.data.CLLDatagen;
 import com.blorbee.liftlines.registry.CLLItems;
 import com.blorbee.liftlines.registry.CLLBlocks;
@@ -32,7 +34,9 @@ public class CreateLiftLines {
         .defaultCreativeTab((ResourceKey<CreativeModeTab>) null)
         .setTooltipModifierFactory(item ->
             new ItemDescription.Modifier(item, FontHelper.Palette.STANDARD_CREATE)
-                .andThen(TooltipModifier.mapNull(KineticStats.create(item))));
+                .andThen(item instanceof CableWheelBlockItem wheel
+                    ? new CableWheelKineticStats(wheel.getBlock())
+                    : TooltipModifier.mapNull(KineticStats.create(item))));
 
     public CreateLiftLines(IEventBus modEventBus, ModContainer modContainer) {
         REGISTRATE.registerEventListeners(modEventBus);
