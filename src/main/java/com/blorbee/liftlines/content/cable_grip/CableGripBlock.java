@@ -27,7 +27,7 @@ public class CableGripBlock extends Block implements IBE<CableGripBlockEntity> {
 
     @Override
     protected VoxelShape getCollisionShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return state.getValue(ATTACHED) ? Block.box(0, 0, 0, 16, 2, 16) : SHAPE;
+        return state.getValue(ATTACHED) ? Shapes.empty() : SHAPE;
     }
 
     public CableGripBlock(Properties properties) {

@@ -1,13 +1,20 @@
 package com.blorbee.liftlines.content.cable;
 
 public enum CableStrength {
-    IRON(8),
-    REINFORCED(20);
+    IRON(64, 1.0),
+    REINFORCED(240, 0.45);
 
     private final double capacity;
 
-    CableStrength(double capacity) {
+    private final double deflectionMultiplier;
+
+    CableStrength(double capacity, double deflectionMultiplier) {
         this.capacity = capacity;
+        this.deflectionMultiplier = deflectionMultiplier;
+    }
+
+    public double deflectionMultiplier() {
+        return deflectionMultiplier;
     }
 
     public double capacity() {

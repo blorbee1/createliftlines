@@ -530,10 +530,13 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
 
     private List<Vector3d> updateSpans(List<CablePhysicsObject> spans, List<CableLoadDeflection> deflections, List<CableLoadDeflection.Load> loads) {
         List<Vector3d> points = new ArrayList<>();
+        ResourceLocation type = ResourceLocation.tryParse(cableType);
+        double multiplier = type != null && BuiltInRegistries.ITEM.get(type) instanceof CableItem cable
+            ? cable.getStrength().deflectionMultiplier() : 1.0;
         for (int i = 0; i < spans.size(); i++) {
             CablePhysicsObject span = spans.get(i);
             span.updateFromPhysics();
-            points.addAll(deflections.get(i).apply(copyPoints(span.getPoints()), loads));
+            points.addAll(deflections.get(i).apply(copyPoints(span.getPoints()), loads, multiplier));
         }
         return points;
     }

@@ -168,7 +168,7 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
         constraint.setMotor(ConstraintJointAxis.LINEAR_Y, movement.y, STIFFNESS, DAMPING, false, 0);
         constraint.setMotor(ConstraintJointAxis.LINEAR_Z, movement.z, STIFFNESS, DAMPING, false, 0);
 
-        double angularDamping = Math.max(1, mass * 2);
+        double angularDamping = Math.max(0.1, mass * 0.2);
         constraint.setMotor(ConstraintJointAxis.ANGULAR_X, 0, 0, angularDamping, false, 0);
         constraint.setMotor(ConstraintJointAxis.ANGULAR_Z, 0, 0, angularDamping, false, 0);
         setChanged();

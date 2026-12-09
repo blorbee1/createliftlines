@@ -13,7 +13,7 @@ public class CableLoadDeflection {
 
     public record Load(Vector3dc position, double mass) {}
 
-    public List<Vector3d> apply(List<Vector3d> points, List<Load> loads) {
+    public List<Vector3d> apply(List<Vector3d> points, List<Load> loads, double deflectionMultiplier) {
         if (points.size() < 2)
             return points;
         if (deflection.length != points.size())
@@ -45,7 +45,7 @@ public class CableLoadDeflection {
             for (int i = 1; i < points.size() - 1; i++) {
                 double u = (double) i / (points.size() - 1);
                 double influence = 4 * Math.min(u, t) * (1 - Math.max(u, t));
-                targets[i] += load.mass() * length * DEFLECTION_PER_MASS_BLOCK * influence;
+                targets[i] += load.mass() * length * DEFLECTION_PER_MASS_BLOCK * deflectionMultiplier * influence;
             }
         }
 
