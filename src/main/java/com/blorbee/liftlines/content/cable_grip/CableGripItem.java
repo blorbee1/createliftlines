@@ -134,6 +134,15 @@ public class CableGripItem extends BlockItem {
 
         if (subLevel != null && physics != null) {
             Vector3d target = selectedPath.position(cableDistance);
+            Vector3d tangent = selectedPath.position(cableDistance + 0.05).sub(selectedPath.position(cableDistance - 0.05));
+            if (tangent.x * tangent.x + tangent.z * tangent.z > 1e-8) {
+                double travelDirection = Math.signum(selected.getTheoreticalSpeed());
+                if (travelDirection == 0)
+                    travelDirection = 1;
+                double yaw = Math.atan2(tangent.x * travelDirection, tangent.z * travelDirection);
+                subLevel.logicalPose().orientation().identity().rotateY(yaw);
+            }
+
             Vec3 current = subLevel.logicalPose().transformPosition(new Vec3(
                 subLevel.getPlot().getCenterBlock().getX() + CableGripBlockEntity.CABLE_ATTACHMENT.x,
                 subLevel.getPlot().getCenterBlock().getY() + CableGripBlockEntity.CABLE_ATTACHMENT.y,
@@ -144,7 +153,6 @@ public class CableGripItem extends BlockItem {
             physics.getPipeline().teleport(subLevel, location, subLevel.logicalPose().orientation());
             subLevel.updateLastPose();
 
-            Vector3d tangent = selectedPath.position(cableDistance + 0.05).sub(selectedPath.position(cableDistance - 0.05));
             if (tangent.lengthSquared() > 1e-8) {
                 tangent.normalize().mul(selected.getSpeed() * Math.PI / 600 * CableWheelBlockEntity.CABLE_RADIUS * 20);
                 physics.getPipeline().addLinearAndAngularVelocity(subLevel, tangent, new Vector3d());

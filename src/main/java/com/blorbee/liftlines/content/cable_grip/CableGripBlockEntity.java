@@ -24,7 +24,6 @@ import org.joml.Vector3d;
 
 import javax.annotation.Nullable;
 import java.util.List;
-import java.util.EnumSet;
 import java.util.UUID;
 
 public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntitySubLevelActor {
@@ -32,7 +31,11 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
     private static final double STIFFNESS = 50000;
     private static final double DAMPING = 1000;
     private static final double MAX_SWING = Math.toRadians(40);
+    private static final double YAW_STIFFNESS = 100;
+    private static final double YAW_DAMPING = 30;
     private static final double REATTACH_DISTANCE = 0.25;
+    private static final int OBSTRUCTION_CONFIRM_TICKS = 10;
+    private static final double OBSTRUCTION_IMPULSE_PER_MASS = 8;
 
     @Nullable
     private BlockPos wheelPos;
@@ -50,6 +53,7 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
     @Nullable
     private Vector3d constraintOrigin;
     private long constraintCreated;
+    private double constraintInitialYaw;
     private final Vector3d constraintRotationPoint = new Vector3d();
 
     public CableGripBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
@@ -123,16 +127,33 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
         double direction = Math.signum(wheel.getTheoreticalSpeed());
         double lag = new Vector3d(target).sub(anchor.x, anchor.y, anchor.z).dot(tangent);
 
+        boolean moving = Math.abs(wheel.getSpeed()) > 1e-6;
+        Vector3d travelDirection = new Vector3d(tangent).mul(direction);
+        boolean touchingObstacle = direction != 0 && GripObstruction.isBlocked(server, subLevel, travelDirection);
+        double opposingImpulse = 0;
+        if (constraint != null && constraint.isValid() && direction != 0) {
+            Vector3d linearImpulse = new Vector3d();
+            constraint.getJointImpulses(linearImpulse, new Vector3d());
+            opposingImpulse = Math.abs(linearImpulse.dot(travelDirection));
+        }
+
+        boolean resisting = opposingImpulse > Math.max(10, mass * OBSTRUCTION_IMPULSE_PER_MASS);
+        ServerSubLevelContainer container = SubLevelContainer.getContainer(server);
+        Vector3d velocity = container != null
+            ? container.physicsSystem().getPipeline().getLinearVelocity(subLevel, new Vector3d())
+            : null;
+        double progress = velocity != null ? velocity.dot(travelDirection) : 0;
+        double expectedSpeed = Math.abs(wheel.getSpeed() * Math.PI / 600 * CableWheelBlockEntity.CABLE_RADIUS * 20);
+        boolean stalled = velocity != null && expectedSpeed > 1e-6 && progress < expectedSpeed * 0.15;
+
         if (settleTicks++ >= 20) {
             if (blocked) {
-                Vector3d travelDirection = new Vector3d(tangent).mul(lastDirection);
-                if (Math.abs(lag) < 0.2 || direction != 0 && direction != lastDirection
-                    || !GripObstruction.isBlocked(server, subLevel, travelDirection)) {
+                if (!moving || direction != lastDirection || (!touchingObstacle && !resisting) || lag * direction < 0.2) {
                     blocked = false;
                     lagTicks = 0;
                 }
-            } else if (direction != 0 && lag * direction > 0.65) {
-                if (++lagTicks >= 4 && GripObstruction.isBlocked(server, subLevel, new Vector3d(tangent).mul(direction))) {
+            } else if (moving && direction != 0 && lag * direction > 0.65 && stalled && (touchingObstacle || resisting)) {
+                if (++lagTicks >= OBSTRUCTION_CONFIRM_TICKS) {
                     blocked = true;
                     lastDirection = direction;
                 }
@@ -142,10 +163,6 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
         }
 
         wheel.reportGripLoad(this, subLevel.getUniqueId(), new Vector3d(anchor.x, anchor.y, anchor.z), mass, blocked);
-        if (!blocked && lagTicks >= 20 && constraint != null && server.getGameTime() - constraintCreated >= 40) {
-            clearConstraint();
-            lagTicks = 0;
-        }
         if (constraint != null && !constraint.isValid()) {
             if (server.getGameTime() - constraintCreated < 5)
                 return;
@@ -158,7 +175,6 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
             return;
 
         if (Math.abs(step) > 1e-8) {
-            ServerSubLevelContainer container = SubLevelContainer.getContainer(server);
             if (container != null)
                 container.physicsSystem().getPipeline().applyLinearAndAngularImpulse(subLevel, new Vector3d(), new Vector3d(), true);
         }
@@ -167,6 +183,12 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
         constraint.setMotor(ConstraintJointAxis.LINEAR_X, movement.x, STIFFNESS, DAMPING, false, 0);
         constraint.setMotor(ConstraintJointAxis.LINEAR_Y, movement.y, STIFFNESS, DAMPING, false, 0);
         constraint.setMotor(ConstraintJointAxis.LINEAR_Z, movement.z, STIFFNESS, DAMPING, false, 0);
+
+        if (direction != 0 && tangent.x * tangent.x + tangent.z * tangent.z > 1e-8) {
+            double desiredYaw = Math.atan2(tangent.x * direction, tangent.z * direction);
+            double yawTarget = Math.IEEEremainder(desiredYaw - constraintInitialYaw, Math.PI * 2);
+            constraint.setMotor(ConstraintJointAxis.ANGULAR_Y, yawTarget, YAW_STIFFNESS, YAW_DAMPING, false, 0);
+        }
 
         double angularDamping = Math.max(0.1, mass * 0.2);
         constraint.setMotor(ConstraintJointAxis.ANGULAR_X, 0, 0, angularDamping, false, 0);
@@ -181,9 +203,11 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
 
         Vector3d gripAnchor = new Vector3d(worldPosition.getX(), worldPosition.getY(), worldPosition.getZ()).add(CABLE_ATTACHMENT);
         Quaterniond worldFrame = new Quaterniond();
-        Quaterniond bodyFrame = new Quaterniond(subLevel.logicalPose().orientation()).conjugate();
+        Vector3d forward = subLevel.logicalPose().orientation().transform(new Vector3d(0, 0, 1));
+        constraintInitialYaw = Math.atan2(forward.x, forward.z);
+        Quaterniond bodyFrame = new Quaterniond().rotateY(-constraintInitialYaw);
         GenericConstraintConfiguration config = new GenericConstraintConfiguration(target, gripAnchor,
-            worldFrame, bodyFrame, EnumSet.of(ConstraintJointAxis.ANGULAR_Y));
+            worldFrame, bodyFrame);
 
         constraint = container.physicsSystem().getPipeline().addConstraint(null, subLevel, config);
         if (constraint == null)
