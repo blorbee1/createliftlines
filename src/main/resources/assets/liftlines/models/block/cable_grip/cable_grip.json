@@ -1,0 +1,13 @@
+{
+    "loader": "neoforge:obj",
+    "parent": "minecraft:block/block",
+    "model": "liftlines:models/block/cable_grip/cable_grip.obj",
+    "textures": {
+        "steel": "create:block/industrial_iron_block",
+        "dark": "create:block/dark_metal_block",
+        "brass": "create:block/brass_block",
+        "particle": "create:block/industrial_iron_block"
+    },
+    "flip_v": true,
+    "ambient_occlusion": true
+}

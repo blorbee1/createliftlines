@@ -27,10 +27,11 @@ import java.util.List;
 import java.util.UUID;
 
 public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntitySubLevelActor {
-    public static final Vector3d CABLE_ATTACHMENT = new Vector3d(0.5, 1.0, 0.5);
+    public static final Vector3d CABLE_ATTACHMENT = new Vector3d(0.5, 0.84375, 0.5);
     private static final double STIFFNESS = 50000;
     private static final double DAMPING = 1000;
-    private static final double MAX_SWING = Math.toRadians(40);
+    private static final double MAX_SWING = Math.toRadians(25);
+    private static final double SWING_DAMPING_PER_MASS = 0.6;
     private static final double YAW_STIFFNESS = 100;
     private static final double YAW_DAMPING = 30;
     private static final double REATTACH_DISTANCE = 0.25;
@@ -187,16 +188,20 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
         constraint.setMotor(ConstraintJointAxis.LINEAR_Y, movement.y, STIFFNESS, DAMPING, false, 0);
         constraint.setMotor(ConstraintJointAxis.LINEAR_Z, movement.z, STIFFNESS, DAMPING, false, 0);
 
-        if (direction != 0 && tangent.x * tangent.x + tangent.z * tangent.z > 1e-8) {
-            double desiredYaw = Math.atan2(tangent.x * direction, tangent.z * direction);
+        if (tangent.x * tangent.x + tangent.z * tangent.z > 1e-8) {
+            double desiredYaw = outwardYaw(tangent);
             double yawTarget = Math.IEEEremainder(desiredYaw - constraintInitialYaw, Math.PI * 2);
             constraint.setMotor(ConstraintJointAxis.ANGULAR_Y, yawTarget, YAW_STIFFNESS, YAW_DAMPING, false, 0);
         }
 
-        double angularDamping = Math.max(0.1, mass * 0.2);
+        double angularDamping = Math.max(0.1, mass * SWING_DAMPING_PER_MASS);
         constraint.setMotor(ConstraintJointAxis.ANGULAR_X, 0, 0, angularDamping, false, 0);
         constraint.setMotor(ConstraintJointAxis.ANGULAR_Z, 0, 0, angularDamping, false, 0);
         setChanged();
+    }
+
+    public static double outwardYaw(Vector3d tangent) {
+        return Math.atan2(tangent.x, tangent.z);
     }
 
     private boolean createConstraint(ServerLevel server, ServerSubLevel subLevel, Vector3d target) {

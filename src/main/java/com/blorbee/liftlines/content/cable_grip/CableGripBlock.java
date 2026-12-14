@@ -16,8 +16,10 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 public class CableGripBlock extends Block implements IBE<CableGripBlockEntity> {
     public static final BooleanProperty ATTACHED = BooleanProperty.create("attached");
     private static final VoxelShape SHAPE = Shapes.or(
-        Block.box(0, 0, 0, 16, 2, 16),
-        Block.box(6, 2, 6, 10, 16, 10)
+        Block.box(1.2, 0, 0, 14.8, 4.2, 16),
+        Block.box(0, 4.2, 5.5, 4.6, 9.2, 10.5),
+        Block.box(0, 9.2, 5.5, 6.3, 11.6, 10.5),
+        Block.box(2.7, 11.6, 4.8, 11, 16, 11.2)
     );
 
     @Override

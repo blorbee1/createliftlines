@@ -136,10 +136,7 @@ public class CableGripItem extends BlockItem {
             Vector3d target = selectedPath.position(cableDistance);
             Vector3d tangent = selectedPath.position(cableDistance + 0.05).sub(selectedPath.position(cableDistance - 0.05));
             if (tangent.x * tangent.x + tangent.z * tangent.z > 1e-8) {
-                double travelDirection = Math.signum(selected.getTheoreticalSpeed());
-                if (travelDirection == 0)
-                    travelDirection = 1;
-                double yaw = Math.atan2(tangent.x * travelDirection, tangent.z * travelDirection);
+                double yaw = CableGripBlockEntity.outwardYaw(tangent);
                 subLevel.logicalPose().orientation().identity().rotateY(yaw);
             }
 

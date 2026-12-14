@@ -11,13 +11,13 @@ public class ServerConfig {
 
     public static final ModConfigSpec.IntValue MAX_IRON_CABLE_SPAN = BUILDER
         .comment("Maximum iron cable length in blocks between consecutive cable supports.")
-        .defineInRange("maxCableSpanLength", 64, 1, 250);
+        .defineInRange("maxCableSpanLength", 64, 1, 256);
     public static final ModConfigSpec.IntValue MAX_REINFORCED_CABLE_SPAN = BUILDER
         .comment("Maximum reinforced cable length in blocks between consecutive supports.")
-        .defineInRange("maxReinforcedCableSpanLength", 64, 1, 250);
+        .defineInRange("maxReinforcedCableSpanLength", 64, 1, 256);
     public static final ModConfigSpec.IntValue MAX_FLEXIBLE_CABLE_SPAN = BUILDER
         .comment("Maximum flexible cable length in blocks between consecutive supports.")
-        .defineInRange("maxFlexibleCableSpanLength", 200, 1, 500);
+        .defineInRange("maxFlexibleCableSpanLength", 256, 1, 256);
 
     public static final ModConfigSpec.DoubleValue MIN_CABLE_SPAN = BUILDER
         .comment("Minimum horizontal distance in blocks between consecutive cable supports.")

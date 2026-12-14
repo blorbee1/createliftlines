@@ -105,14 +105,18 @@ public final class CLLBlocks {
             .properties(BlockBehaviour.Properties::noOcclusion)
             .transform(TagGen.pickaxeOnly())
             .blockstate((c, p) ->
-                p.simpleBlock(c.get(), p.models()
-                    .withExistingParent("block/cable_grip_render", p.modLoc("block/cable_grip"))
-                    .texture("missing", p.mcLoc("block/iron_block"))
-                    .texture("particle", p.mcLoc("block/iron_block"))))
+                p.simpleBlock(c.get(), p.models().getExistingFile(p.modLoc("block/cable_grip/cable_grip"))))
             .lang("Cable Grip")
             .item(CableGripItem::new)
             .model((c, p) ->
-                p.withExistingParent(c.getName(), p.modLoc("block/cable_grip_render")))
+                p.withExistingParent(c.getName(), p.modLoc("block/cable_grip/cable_grip"))
+                    .transforms()
+                        .transform(ItemDisplayContext.GUI).rotation(30, 225, 0).scale(0.6f).end()
+                        .transform(ItemDisplayContext.FIRST_PERSON_RIGHT_HAND).rotation(0, 45, 0).scale(0.6f).end()
+                        .transform(ItemDisplayContext.FIRST_PERSON_LEFT_HAND).rotation(0, 225, 0).scale(0.6f).end()
+                        .transform(ItemDisplayContext.THIRD_PERSON_RIGHT_HAND).rotation(75, 45, 0).translation(0, 2.5f, 0).scale(0.55f).end()
+                        .transform(ItemDisplayContext.GROUND).translation(0, 3, 0).scale(0.25f).end()
+                        .transform(ItemDisplayContext.FIXED).scale(0.5f).end().end())
             .build()
             .register();
 
