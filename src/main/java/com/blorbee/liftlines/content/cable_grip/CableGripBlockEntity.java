@@ -64,6 +64,15 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
     @Override
     public void addBehaviours(List<BlockEntityBehaviour> behaviours) {}
 
+    public void reprojectOnCable(CablePath path, Vector3d position, double travel) {
+        if (wheelPos == null || cableId == null || path.length() <= 0)
+            return;
+        distance = path.closestDistance(position);
+        lastCableTravel = travel;
+        hasTravelReference = true;
+        setChanged();
+    }
+
     public void attach(BlockPos wheel, UUID id, double position) {
         wheelPos = wheel.immutable();
         cableId = id;

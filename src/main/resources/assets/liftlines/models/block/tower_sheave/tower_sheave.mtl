@@ -1,0 +1,4 @@
+newmtl steel
+map_Kd #steel
+newmtl dark
+map_Kd #dark

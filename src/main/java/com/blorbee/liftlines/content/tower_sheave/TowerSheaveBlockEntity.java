@@ -5,6 +5,7 @@ import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
@@ -19,6 +20,11 @@ public class TowerSheaveBlockEntity extends SmartBlockEntity {
 
     public TowerSheaveBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
         super(type, pos, state);
+    }
+
+    @Override
+    public AABB getRenderBoundingBox() {
+        return new AABB(worldPosition);
     }
 
     @Override
@@ -47,6 +53,7 @@ public class TowerSheaveBlockEntity extends SmartBlockEntity {
     public void release(UUID id) {
         if (!belongsTo(id))
             return;
+
         owner = null;
         cableId = null;
         setChanged();
@@ -62,8 +69,7 @@ public class TowerSheaveBlockEntity extends SmartBlockEntity {
         if (
             !(level.getBlockEntity(owner) instanceof CableWheelBlockEntity wheel)
                 || !belongsTo(wheel.getCableId())
-                || wheel.getSheaves().stream().noneMatch(pair -> pair.left().equals(worldPosition)
-                || pair.right().equals(worldPosition))
+                || wheel.getSheaves().stream().noneMatch(pair -> pair.contains(worldPosition))
         )
             release(cableId);
     }

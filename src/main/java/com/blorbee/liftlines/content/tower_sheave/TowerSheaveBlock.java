@@ -10,14 +10,69 @@ import net.minecraft.world.phys.BlockHitResult;
 import com.blorbee.liftlines.registry.CLLBlockEntityTypes;
 import com.simibubi.create.foundation.block.IBE;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
 public class TowerSheaveBlock extends Block implements IBE<TowerSheaveBlockEntity> {
+    public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.HORIZONTAL_AXIS;
+    private static final VoxelShape X_SHAPE = Block.box(5, 8, 0, 11, 16, 16);
+    private static final VoxelShape Z_SHAPE = Block.box(0, 8, 5, 16, 16, 11);
+
+    @Override
+    public RenderShape getRenderShape(BlockState state) {
+        return RenderShape.INVISIBLE;
+    }
+
+    @Override
+    protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return state.getValue(AXIS) == Direction.Axis.X ? X_SHAPE : Z_SHAPE;
+    }
+
     public TowerSheaveBlock(Properties properties) {
         super(properties);
+        registerDefaultState(stateDefinition.any().setValue(AXIS, Direction.Axis.X));
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(AXIS);
+    }
+
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        return defaultBlockState().setValue(AXIS, context.getHorizontalDirection().getClockWise().getAxis());
+    }
+
+    @Override
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean moving) {
+        super.onPlace(state, level, pos, oldState, moving);
+        if (!level.isClientSide && !oldState.is(state.getBlock()))
+            level.scheduleTick(pos, this, 1);
+    }
+
+    @Override
+    public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        for (Direction direction : Direction.Plane.HORIZONTAL) {
+            if (!(level.getBlockEntity(pos.relative(direction)) instanceof TowerSheaveBlockEntity adjacent))
+                continue;
+
+            BlockPos owner = adjacent.getOwner();
+            if (owner != null && level.isLoaded(owner) && level.getBlockEntity(owner) instanceof CableWheelBlockEntity wheel && adjacent.belongsTo(wheel.getCableId()))
+                wheel.refreshSheaveRows();
+        }
     }
 
     @Override
@@ -34,7 +89,7 @@ public class TowerSheaveBlock extends Block implements IBE<TowerSheaveBlockEntit
                 && level.getBlockEntity(owner) instanceof CableWheelBlockEntity wheel
                 && sheave.belongsTo(wheel.getCableId())
             )
-                wheel.disconnect(pos);
+                wheel.removeSheave(pos);
         }
         super.onRemove(state, level, pos, newState, moving);
     }

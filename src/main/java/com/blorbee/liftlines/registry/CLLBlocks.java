@@ -125,11 +125,21 @@ public final class CLLBlocks {
             .initialProperties(SharedProperties::stone)
             .properties(BlockBehaviour.Properties::noCollission)
             .transform(TagGen.pickaxeOnly())
-            .blockstate((c, p) ->
-                p.simpleBlock(c.get(), p.models().getExistingFile(p.mcLoc("block/grass_block"))))
+            .blockstate((c, p) -> p.getVariantBuilder(c.get()).forAllStates(state ->
+                ConfiguredModel.builder()
+                    .modelFile(p.models().getExistingFile(p.modLoc("block/tower_sheave/tower_sheave")))
+                    .rotationY(state.getValue(TowerSheaveBlock.AXIS) == Direction.Axis.Z ? 90 : 0)
+                    .build()))
             .lang("Tower Sheave")
             .item().model((c, p) ->
-                p.withExistingParent(c.getName(), p.mcLoc("block/grass_block"))).build()
+                p.withExistingParent(c.getName(), p.modLoc("block/tower_sheave/tower_sheave"))
+                    .transforms()
+                        .transform(ItemDisplayContext.GUI).rotation(30, 225, 0).translation(1, -2.75f, 0).scale(0.8f).end()
+                        .transform(ItemDisplayContext.FIRST_PERSON_RIGHT_HAND).rotation(0, 45, 0).translation(0, -2.5f, 0).scale(0.75f).end()
+                        .transform(ItemDisplayContext.FIRST_PERSON_LEFT_HAND).rotation(0, 225, 0).translation(0, -2.5f, 0).scale(0.75f).end()
+                        .transform(ItemDisplayContext.THIRD_PERSON_RIGHT_HAND).rotation(75, 45, 0).scale(0.7f).end()
+                        .transform(ItemDisplayContext.GROUND).translation(0, 1, 0).scale(0.25f).end()
+                        .transform(ItemDisplayContext.FIXED).translation(0, -2, 0).scale(0.5f).end().end()).build()
             .register();
 
     public static void register() {}

@@ -19,6 +19,7 @@ import com.simibubi.create.content.kinetics.base.IRotate;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -104,6 +105,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
     private final List<CableLoadDeflection> rightLoads = new ArrayList<>();
     private int[] overloadTicks = new int[0];
     private List<CableRoute.Pair> sheaves = List.of();
+    private boolean pendingSheaveReprojection;
 
     public void reportGripLoad(CableGripBlockEntity grip, UUID carriageId, Vector3dc position, double mass, boolean blocked) {
         if (level != null && !level.isClientSide && cableOwner)
@@ -368,9 +370,16 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         other.cableTravel = cableTravel;
         other.cableLoad = cableLoad;
         other.blockedByGrip = false;
+
         for (CableRoute.Pair pair : sheaves) {
-            ((TowerSheaveBlockEntity) level.getBlockEntity(pair.left())).claim(worldPosition, cableId);
-            ((TowerSheaveBlockEntity) level.getBlockEntity(pair.right())).claim(worldPosition, cableId);
+            Direction.Axis axis = pair.left().getX() != pair.right().getX() ? Direction.Axis.X : Direction.Axis.Z;
+            List<BlockPos> rollers = new ArrayList<>(pair.row(true));
+            rollers.addAll(pair.row(false));
+            for (BlockPos pos : rollers) {
+                BlockState sheaveState = level.getBlockState(pos);
+                level.setBlockAndUpdate(pos, sheaveState.setValue(com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlock.AXIS, axis));
+                ((TowerSheaveBlockEntity) level.getBlockEntity(pos)).claim(worldPosition, cableId);
+            }
         }
 
         setChanged();
@@ -383,6 +392,85 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         other.attachKinetics();
 
         return true;
+    }
+
+    public void removeSheave(BlockPos pos) {
+        if (level == null || level.isClientSide || !cableOwner || cableId == null)
+            return;
+
+        List<CableRoute.Pair> updated = new ArrayList<>(sheaves);
+        for (int i = 0; i < updated.size(); i++) {
+            CableRoute.Pair pair = updated.get(i);
+            if (!pair.contains(pos))
+                continue;
+
+            CableRoute.Pair remaining = pair.without(pos);
+            if (remaining.row(true).isEmpty() || remaining.row(false).isEmpty()) {
+                disconnect(pos);
+                return;
+            }
+
+            updated.set(i, remaining);
+            if (linkedPos == null || !CableRoute.validSpanGeometry(worldPosition, linkedPos, updated, getCableRadius())) {
+                disconnect(pos);
+                return;
+            }
+
+            sheaves = List.copyOf(updated);
+            pendingSheaveReprojection = true;
+            stopPhysics();
+            setChanged();
+            sendData();
+            return;
+        }
+    }
+
+    public void refreshSheaveRows() {
+        if (level == null || level.isClientSide || !cableOwner || cableId == null)
+            return;
+
+        for (CableRoute.Pair pair : sheaves) {
+            for (BlockPos pos : pair.row(true))
+                if (!level.isLoaded(pos))
+                    return;
+            for (BlockPos pos : pair.row(false))
+                if (!level.isLoaded(pos))
+                    return;
+        }
+
+        List<CableRoute.Pair> updated = new ArrayList<>(sheaves.size());
+        for (CableRoute.Pair pair : sheaves)
+            updated.add(CableRoute.discoverRows(level, pair, cableId));
+
+        if (updated.equals(sheaves) || linkedPos == null || !CableRoute.validSpanGeometry(worldPosition, linkedPos, updated, getCableRadius()))
+            return;
+
+        Set<BlockPos> claimed = new HashSet<>();
+        for (CableRoute.Pair pair : updated) {
+            List<BlockPos> rollers = new ArrayList<>(pair.row(true));
+            rollers.addAll(pair.row(false));
+            for (BlockPos pos : rollers)
+                if (!claimed.add(pos) || !(level.getBlockEntity(pos) instanceof TowerSheaveBlockEntity sheave) || !(sheave.isAvailable() || sheave.belongsTo(cableId)))
+                    return;
+        }
+
+        for (CableRoute.Pair pair : updated) {
+            Direction.Axis axis = pair.left().getX() != pair.right().getX() ? Direction.Axis.X : Direction.Axis.Z;
+            List<BlockPos> rollers = new ArrayList<>(pair.row(true));
+            rollers.addAll(pair.row(false));
+            for (BlockPos pos : rollers) {
+                TowerSheaveBlockEntity sheave = (TowerSheaveBlockEntity) level.getBlockEntity(pos);
+                if (sheave.isAvailable()) {
+                    level.setBlockAndUpdate(pos, level.getBlockState(pos).setValue(com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlock.AXIS, axis));
+                    sheave.claim(worldPosition, cableId);
+                }
+            }
+        }
+        sheaves = List.copyOf(updated);
+        pendingSheaveReprojection = true;
+        stopPhysics();
+        setChanged();
+        sendData();
     }
 
     @Override
@@ -443,16 +531,17 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
             return;
 
         for (CableRoute.Pair pair : sheaves) {
-            if (!level.isLoaded(pair.left()) || !level.isLoaded(pair.right())) {
-                stopPhysics();
-                return;
-            }
-            if (!(level.getBlockState(pair.left()).getBlock() instanceof com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlock)
-                || !(level.getBlockState(pair.right()).getBlock() instanceof com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlock)
-                || !(level.getBlockEntity(pair.left()) instanceof TowerSheaveBlockEntity leftSheave) || !leftSheave.belongsTo(cableId)
-                || !(level.getBlockEntity(pair.right()) instanceof TowerSheaveBlockEntity rightSheave) || !rightSheave.belongsTo(cableId)) {
-                disconnect();
-                return;
+            List<BlockPos> rollers = new ArrayList<>(pair.row(true));
+            rollers.addAll(pair.row(false));
+            for (BlockPos pos : rollers) {
+                if (!level.isLoaded(pos)) {
+                    stopPhysics();
+                    return;
+                }
+                if (!(level.getBlockEntity(pos) instanceof TowerSheaveBlockEntity sheave) || !sheave.belongsTo(cableId)) {
+                    disconnect();
+                    return;
+                }
             }
         }
 
@@ -495,6 +584,15 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         List<CableLoadDeflection.Load> loads = currentGripLoads();
         leftPoints = updateSpans(leftSpans, leftLoads, loads);
         rightPoints = updateSpans(rightSpans, rightLoads, loads);
+
+        if (pendingSheaveReprojection) {
+            CablePath path = getCablePath();
+            if (path.length() > 0) {
+                for (var entry : gripLoads.entrySet())
+                    entry.getKey().reprojectOnCable(path, entry.getValue().position(), cableTravel);
+                pendingSheaveReprojection = false;
+            }
+        }
 
         if (checkForSnap())
             return;
@@ -693,10 +791,11 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
             return;
 
         for (CableRoute.Pair pair : sheaves) {
-            if (level.isLoaded(pair.left()) && level.getBlockEntity(pair.left()) instanceof TowerSheaveBlockEntity leftSheave)
-                leftSheave.release(cableId);
-            if (level.isLoaded(pair.right()) && level.getBlockEntity(pair.right()) instanceof TowerSheaveBlockEntity rightSheave)
-                rightSheave.release(cableId);
+            List<BlockPos> rollers = new ArrayList<>(pair.row(true));
+            rollers.addAll(pair.row(false));
+            for (BlockPos pos : rollers)
+                if (level.isLoaded(pos) && level.getBlockEntity(pos) instanceof TowerSheaveBlockEntity sheave)
+                    sheave.release(cableId);
         }
     }
 
@@ -739,6 +838,7 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         leftPoints = List.of();
         rightPoints = List.of();
         gripLoads.clear();
+        pendingSheaveReprojection = false;
         blockedByGrip = false;
         cableLoad = 1;
         sheaves = List.of();
@@ -799,6 +899,11 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
             CompoundTag entry = new CompoundTag();
             entry.putLong("Left", pair.left().asLong());
             entry.putLong("Right", pair.right().asLong());
+            entry.putInt("LeftNegative", pair.leftNegative());
+            entry.putInt("LeftPositive", pair.leftPositive());
+            entry.putInt("RightNegative", pair.rightNegative());
+            entry.putInt("RightPositive", pair.rightPositive());
+            entry.putLongArray("Missing", pair.missing().stream().mapToLong(BlockPos::asLong).toArray());
             route.add(entry);
         }
 
@@ -834,7 +939,10 @@ public class CableWheelBlockEntity extends KineticBlockEntity {
         List<CableRoute.Pair> loadedSheaves = new ArrayList<>();
         for (int i = 0; i < route.size(); i++) {
             CompoundTag entry = route.getCompound(i);
-            loadedSheaves.add(new CableRoute.Pair(BlockPos.of(entry.getLong("Left")), BlockPos.of(entry.getLong("Right"))));
+            loadedSheaves.add(new CableRoute.Pair(BlockPos.of(entry.getLong("Left")), BlockPos.of(entry.getLong("Right")),
+                Math.clamp(entry.getInt("LeftNegative"), 0, 128), Math.clamp(entry.getInt("LeftPositive"), 0, 128),
+                Math.clamp(entry.getInt("RightNegative"), 0, 128), Math.clamp(entry.getInt("RightPositive"), 0, 128),
+                java.util.Arrays.stream(entry.getLongArray("Missing")).mapToObj(BlockPos::of).toList()));
         }
 
         sheaves = List.copyOf(loadedSheaves);

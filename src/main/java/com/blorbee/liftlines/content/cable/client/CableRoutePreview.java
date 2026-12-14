@@ -131,8 +131,11 @@ public final class CableRoutePreview {
             drawRing(level, minecraft, hovered, color);
 
         for (CableRoute.Pair pair : route) {
-            Outliner.getInstance().showAABB("liftlines_sheave_" + pair.left().asLong(), new AABB(pair.left())).lineWidth(1 / 16f).colored(color);
-            Outliner.getInstance().showAABB("liftlines_sheave_" + pair.right().asLong(), new AABB(pair.right())).lineWidth(1 / 16f).colored(color);
+            for (boolean left : new boolean[] {true, false}) {
+                List<BlockPos> row = pair.row(left);
+                AABB box = new AABB(row.getFirst()).minmax(new AABB(row.getLast()));
+                Outliner.getInstance().showAABB("liftlines_sheave_" + row.getFirst().asLong(), box).lineWidth(1 / 16f).colored(color);
+            }
         }
 
         if (candidateSheave && !valid)
@@ -173,7 +176,8 @@ public final class CableRoutePreview {
 
     private static boolean isSelected(List<CableRoute.Pair> route, BlockPos pos) {
         for (CableRoute.Pair pair : route)
-            if (pair.left().equals(pos) || pair.right().equals(pos)) return true;
+            if (pair.contains(pos))
+                return true;
         return false;
     }
 

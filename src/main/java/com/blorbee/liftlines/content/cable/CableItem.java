@@ -113,7 +113,7 @@ public class CableItem extends Item {
             List<CableRoute.Pair> existing = CableRoute.validate(level, selected.first(), selected.sheaves(), null, strength);
             if (existing != null) {
                 for (CableRoute.Pair pair : existing) {
-                    if (pair.left().equals(pos) || pair.right().equals(pos))
+                    if (pair.contains(pos))
                         return InteractionResult.CONSUME;
                 }
             }
