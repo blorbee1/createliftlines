@@ -28,13 +28,13 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public class TowerSheaveBlock extends Block implements IBE<TowerSheaveBlockEntity> {
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.HORIZONTAL_AXIS;
-    private static final VoxelShape X_SHAPE = Block.box(5, 8, 0, 11, 16, 16);
-    private static final VoxelShape Z_SHAPE = Block.box(0, 8, 5, 16, 16, 11);
-
     @Override
     public RenderShape getRenderShape(BlockState state) {
         return RenderShape.INVISIBLE;
     }
+
+    private static final VoxelShape X_SHAPE = Block.box(5, 8, 0, 11, 16, 16);
+    private static final VoxelShape Z_SHAPE = Block.box(0, 8, 5, 16, 16, 11);
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {

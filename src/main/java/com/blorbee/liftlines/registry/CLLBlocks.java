@@ -2,6 +2,7 @@ package com.blorbee.liftlines.registry;
 
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlock;
 import com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlock;
+import com.blorbee.liftlines.content.tower_sheave.TowerSheaveItem;
 import com.blorbee.liftlines.content.cable_grip.CableGripBlock;
 import com.blorbee.liftlines.content.cable_grip.CableGripItem;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlockItem;
@@ -127,11 +128,11 @@ public final class CLLBlocks {
             .transform(TagGen.pickaxeOnly())
             .blockstate((c, p) -> p.getVariantBuilder(c.get()).forAllStates(state ->
                 ConfiguredModel.builder()
-                    .modelFile(p.models().getExistingFile(p.modLoc("block/tower_sheave/tower_sheave")))
+                    .modelFile(p.models().getExistingFile(p.modLoc("block/tower_sheave/tower_sheave_placed")))
                     .rotationY(state.getValue(TowerSheaveBlock.AXIS) == Direction.Axis.Z ? 90 : 0)
                     .build()))
             .lang("Tower Sheave")
-            .item().model((c, p) ->
+            .item(TowerSheaveItem::new).model((c, p) ->
                 p.withExistingParent(c.getName(), p.modLoc("block/tower_sheave/tower_sheave"))
                     .transforms()
                         .transform(ItemDisplayContext.GUI).rotation(30, 225, 0).translation(1, -2.75f, 0).scale(0.8f).end()

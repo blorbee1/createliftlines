@@ -12,8 +12,8 @@ import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
-import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Vector3d;
+import net.minecraft.world.level.block.state.BlockState;
 
 public class TowerSheaveRenderer extends SafeBlockEntityRenderer<TowerSheaveBlockEntity> {
     private static final double ROLLER_RADIUS = 2.5 / 16.0;
@@ -26,25 +26,23 @@ public class TowerSheaveRenderer extends SafeBlockEntityRenderer<TowerSheaveBloc
                               MultiBufferSource buffers, int light, int overlay) {
         BlockState state = sheave.getBlockState();
         Direction.Axis axis = state.getValue(TowerSheaveBlock.AXIS);
-
         double angle = 0;
         BlockPos ownerPos = sheave.getOwner();
 
-        if (ownerPos != null && sheave.getLevel().getBlockEntity(ownerPos) instanceof CableWheelBlockEntity owner && sheave.belongsTo(owner.getCableId())) {
+        if (ownerPos != null && sheave.getLevel().getBlockEntity(ownerPos) instanceof CableWheelBlockEntity owner
+            && owner.getLinkedPos() != null && sheave.belongsTo(owner.getCableId())) {
             Vector3d previous = CableRoute.wheelCenter(ownerPos);
             for (CableRoute.Pair pair : owner.getSheaves()) {
                 Vector3d forward = pair.center().sub(previous);
                 boolean left = pair.row(true).contains(sheave.getBlockPos());
                 boolean right = pair.row(false).contains(sheave.getBlockPos());
-
                 if (left || right) {
+                    double partial = owner.isCableBlocked() ? 0 : partialTicks * owner.getSpeed() * Math.PI / 600 * owner.getCableRadius();
                     double component = axis == Direction.Axis.X ? forward.z : forward.x;
                     double sign = Math.signum(component) * (left ? 1 : -1);
-                    double partial = owner.isCableBlocked() ? 0 : partialTicks * owner.getSpeed() * Math.PI / 600 * owner.getCableRadius();
                     angle = (owner.getCableTravel() + partial) / ROLLER_RADIUS * sign * ROTATION_SCALE;
                     break;
                 }
-
                 previous = pair.center();
             }
         }

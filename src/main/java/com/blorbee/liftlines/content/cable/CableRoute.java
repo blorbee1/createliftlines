@@ -121,6 +121,7 @@ public final class CableRoute {
 
     private static List<Pair> matchingPairs(Level level, BlockPos selected, Vector3d incoming, int spacing) {
         List<Pair> candidates = new ArrayList<>();
+        List<Pair> alignedCandidates = new ArrayList<>();
         if (!level.isLoaded(selected) || !(level.getBlockState(selected).getBlock() instanceof TowerSheaveBlock) || incoming.x * incoming.x + incoming.z * incoming.z < 1e-8)
             return candidates;
 
@@ -152,11 +153,12 @@ public final class CableRoute {
 
             Vector3d previous = new Vector3d(selected.getX() + .5, selected.getY() + 1.0, selected.getZ() + .5).sub(incoming);
             Vector3d routeDirection = discovered.center().sub(previous);
+            candidates.add(discovered);
             if (routeDirection.x * routeDirection.x + routeDirection.z * routeDirection.z > 1e-8 && aligned(discovered, routeDirection))
-                candidates.add(discovered);
+                alignedCandidates.add(discovered);
         }
 
-        return candidates;
+        return alignedCandidates.isEmpty() ? candidates : alignedCandidates;
     }
 
     @Nullable
@@ -191,9 +193,7 @@ public final class CableRoute {
             case "liftlines.cable.error.too_many_sheaves" -> Component.translatable(key, ServerConfig.MAX_SHEAVE_PAIRS.get());
             case "liftlines.cable.error.span_too_long" -> Component.translatable(key, strength.maxSpan());
             case "liftlines.cable.error.span_too_short" -> Component.translatable(key, ServerConfig.MIN_CABLE_SPAN.get());
-            case "liftlines.cable.error.turn_too_sharp" -> Component.translatable(key, ServerConfig.MAX_CABLE_TURN.get());
             case "liftlines.cable.error.span_too_steep" -> Component.translatable(key, ServerConfig.MAX_CABLE_INCLINE.get());
-            case "liftlines.cable.error.sheaves_misaligned" -> Component.translatable(key, ServerConfig.MAX_SHEAVE_ALIGNMENT.get());
             default -> Component.translatable(key);
         };
     }

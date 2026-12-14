@@ -1,0 +1,12 @@
+{
+    "loader": "neoforge:obj",
+    "parent": "minecraft:block/block",
+    "model": "liftlines:models/block/tower_sheave/tower_sheave_placed.obj",
+    "textures": {
+        "steel": "create:block/industrial_iron_block",
+        "dark": "create:block/dark_metal_block",
+        "particle": "create:block/industrial_iron_block"
+    },
+    "flip_v": true,
+    "ambient_occlusion": true
+}
