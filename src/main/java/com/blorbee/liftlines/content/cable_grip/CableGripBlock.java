@@ -2,6 +2,9 @@ package com.blorbee.liftlines.content.cable_grip;
 
 import com.blorbee.liftlines.registry.CLLBlockEntityTypes;
 import com.simibubi.create.foundation.block.IBE;
+import com.simibubi.create.content.equipment.wrench.IWrenchable;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.core.BlockPos;
@@ -13,7 +16,7 @@ import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-public class CableGripBlock extends Block implements IBE<CableGripBlockEntity> {
+public class CableGripBlock extends Block implements IBE<CableGripBlockEntity>, IWrenchable {
     public static final BooleanProperty ATTACHED = BooleanProperty.create("attached");
     private static final VoxelShape SHAPE = Shapes.or(
         Block.box(1.2, 0, 0, 14.8, 4.2, 16),
@@ -40,6 +43,11 @@ public class CableGripBlock extends Block implements IBE<CableGripBlockEntity> {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(ATTACHED);
+    }
+
+    @Override
+    public InteractionResult onWrenched(BlockState state, UseOnContext context) {
+        return InteractionResult.PASS;
     }
 
     @Override

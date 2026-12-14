@@ -4,6 +4,9 @@ import com.blorbee.liftlines.content.cable.CableShearing;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.InteractionHand;
 import com.simibubi.create.api.equipment.goggles.IProxyHoveringInformation;
+import com.simibubi.create.content.equipment.wrench.IWrenchable;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -20,7 +23,7 @@ import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.world.level.block.Blocks;
 import net.neoforged.neoforge.client.extensions.common.IClientBlockExtensions;
 
-public class CableWheelPartBlock extends Block implements IProxyHoveringInformation {
+public class CableWheelPartBlock extends Block implements IProxyHoveringInformation, IWrenchable {
     public static final IntegerProperty OFFSET_X = IntegerProperty.create("offset_x", 0, 6);
     public static final IntegerProperty OFFSET_Z = IntegerProperty.create("offset_z", 0, 6);
 
@@ -81,6 +84,22 @@ public class CableWheelPartBlock extends Block implements IProxyHoveringInformat
     @Override
     protected ItemInteractionResult useItemOn(ItemStack stack, BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
         return CableShearing.use(level, getWheelPos(pos, state), player, hand, stack);
+    }
+
+    @Override
+    public InteractionResult onWrenched(BlockState state, UseOnContext context) {
+        return InteractionResult.PASS;
+    }
+
+    @Override
+    public InteractionResult onSneakWrenched(BlockState state, UseOnContext context) {
+        BlockPos wheelPos = getWheelPos(context.getClickedPos(), state);
+        Level level = context.getLevel();
+        if (!level.isLoaded(wheelPos) || !(level.getBlockState(wheelPos).getBlock() instanceof CableWheelBlock wheel) || context.getPlayer() == null)
+            return InteractionResult.PASS;
+
+        BlockHitResult hit = new BlockHitResult(context.getClickLocation(), context.getClickedFace(), wheelPos, false);
+        return wheel.onSneakWrenched(level.getBlockState(wheelPos), new UseOnContext(context.getPlayer(), context.getHand(), hit));
     }
 
     @Override

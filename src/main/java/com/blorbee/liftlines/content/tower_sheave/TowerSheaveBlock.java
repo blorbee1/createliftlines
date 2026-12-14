@@ -9,6 +9,9 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.BlockHitResult;
 import com.blorbee.liftlines.registry.CLLBlockEntityTypes;
 import com.simibubi.create.foundation.block.IBE;
+import com.simibubi.create.content.equipment.wrench.IWrenchable;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
@@ -26,8 +29,9 @@ import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.BlockState;
 
-public class TowerSheaveBlock extends Block implements IBE<TowerSheaveBlockEntity> {
+public class TowerSheaveBlock extends Block implements IBE<TowerSheaveBlockEntity>, IWrenchable {
     public static final EnumProperty<Direction.Axis> AXIS = BlockStateProperties.HORIZONTAL_AXIS;
+
     @Override
     public RenderShape getRenderShape(BlockState state) {
         return RenderShape.INVISIBLE;
@@ -92,6 +96,11 @@ public class TowerSheaveBlock extends Block implements IBE<TowerSheaveBlockEntit
                 wheel.removeSheave(pos);
         }
         super.onRemove(state, level, pos, newState, moving);
+    }
+
+    @Override
+    public InteractionResult onWrenched(BlockState state, UseOnContext context) {
+        return InteractionResult.PASS;
     }
 
     @Override
