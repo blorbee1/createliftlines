@@ -37,6 +37,8 @@ public class CLLPonderPlugin implements PonderPlugin {
         HELPER.forComponents(CLLItems.IRON_CABLE, CLLItems.REINFORCED_CABLE, CLLItems.FLEXIBLE_CABLE, CLLBlocks.CABLE_WHEEL, CLLBlocks.LARGE_CABLE_WHEEL)
             .addStoryBoard("cable/connecting", CableScenes::connecting)
             .addStoryBoard("cable/load", CableScenes::load);
+        HELPER.forComponents(CLLBlocks.TOWER_SHEAVE, CLLItems.IRON_CABLE, CLLItems.REINFORCED_CABLE, CLLItems.FLEXIBLE_CABLE, CLLBlocks.CABLE_WHEEL, CLLBlocks.LARGE_CABLE_WHEEL)
+            .addStoryBoard("tower_sheave/sublevels", TowerSheaveScenes::sublevels);
     }
 
     @Override

@@ -445,6 +445,13 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
         }
     }
 
+    public void setVirtualPoints(List<Vector3d> left, List<Vector3d> right) {
+        if (isVirtual() && cableOwner) {
+            leftPoints = left;
+            rightPoints = right;
+        }
+    }
+
     public void setVirtualRightPoints(List<Vector3d> points) {
         if (isVirtual() && cableOwner)
             rightPoints = points;
