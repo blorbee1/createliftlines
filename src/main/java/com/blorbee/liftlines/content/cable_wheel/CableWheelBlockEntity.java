@@ -404,7 +404,55 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
     public CablePath getCablePath() {
         return createCablePath(leftPoints, rightPoints);
     }
+
+    // used for ponders
+    public void setVirtualCable(@Nullable BlockPos other, boolean owner, List<CableRoute.Pair> route) {
+        if (!isVirtual())
+            return;
+
+        linkedPos = other;
+        cableOwner = owner && other != null;
+        sheaves = route;
+        leftPoints = rightPoints = List.of();
+        if (!cableOwner)
+            return;
+
+        CableRoute.Spans spans = CableRoute.spans(worldPosition, other, route, getCableRadius());
+        leftPoints = virtualPoints(spans.left());
+        rightPoints = virtualPoints(spans.right());
+        if (!route.isEmpty()) {
+            if (cableId == null)
+                cableId = UUID.randomUUID();
+
+            for (CableRoute.Pair pair : route) {
+                for (boolean left : new boolean[]{true, false}) {
+                    for (BlockPos pos : pair.row(left)) {
+                        if (level.getBlockEntity(pos) instanceof TowerSheaveBlockEntity sheave)
+                            sheave.claim(this, cableId);
+                    }
+                }
+            }
+        }
+    }
+
+    public void setVirtualRightPoints(List<Vector3d> points) {
+        if (isVirtual() && cableOwner)
+            rightPoints = points;
+    }
+
+    private static List<Vector3d> virtualPoints(List<CableRoute.Span> spans) {
+        List<Vector3d> points = new ArrayList<>();
+        for (CableRoute.Span span : spans) {
+            points.add(span.start());
+            points.add(span.end());
+        }
+        return points;
+    }
+
     public CablePath createCablePath(List<Vector3d> left, List<Vector3d> right) {
+        if (isVirtual())
+            return linkedPos == null ? CablePath.empty() : CablePath.create(worldPosition, linkedPos, sheaves, left, right, getCableRadius());
+
         CableWheelBlockEntity other = resolveLinkedWheel();
         if (other == null) {
             if (linkedSubLevelId != null)
@@ -430,7 +478,7 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
         return interpolate(previousLeftPoints, leftPoints, snapshotInterpolation());
     }
     public List<Vector3d> getInterpolatedRightPoints(float partialTick) {
-        return interpolate(previousRightPoints, rightPoints, snapshotInterpolation());
+        return interpolate(previousRightPoints, rightPoints, isVirtual() ? partialTick : snapshotInterpolation());
     }
     public double getCableRadius() {
         return ((CableWheelBlock) getBlockState().getBlock()).getCableRadius();
@@ -684,7 +732,11 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
             return;
 
         if (level.isClientSide) {
-            CatnipServices.PLATFORM.executeOnClientOnly(() -> () -> CableRenderEvents.track(this));
+            if (isVirtual())
+                previousRightPoints = rightPoints;
+            else
+                CatnipServices.PLATFORM.executeOnClientOnly(() -> () -> CableRenderEvents.track(this));
+
             if (linkedPos == null)
                 return;
 

@@ -1,16 +1,19 @@
 package com.blorbee.liftlines.ponder;
 
 import com.blorbee.liftlines.CreateLiftLines;
-import com.simibubi.create.foundation.ponder.CreateSceneBuilder;
+import com.blorbee.liftlines.ponder.scenes.CableGripScenes;
+import com.blorbee.liftlines.ponder.scenes.CableScenes;
+import com.blorbee.liftlines.ponder.scenes.CableWheelScenes;
+import com.blorbee.liftlines.ponder.scenes.TowerSheaveScenes;
+import com.blorbee.liftlines.registry.CLLBlocks;
+import com.blorbee.liftlines.registry.CLLItems;
+import com.simibubi.create.infrastructure.ponder.AllCreatePonderTags;
 import com.tterrag.registrate.util.entry.ItemProviderEntry;
 import com.tterrag.registrate.util.entry.RegistryEntry;
-import net.createmod.catnip.theme.Color;
 import net.createmod.ponder.api.registration.PonderPlugin;
 import net.createmod.ponder.api.registration.PonderSceneRegistrationHelper;
 import net.createmod.ponder.api.registration.PonderTagRegistrationHelper;
-import net.minecraft.core.particles.DustParticleOptions;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.phys.Vec3;
 
 public class CLLPonderPlugin implements PonderPlugin {
     @Override
@@ -23,7 +26,17 @@ public class CLLPonderPlugin implements PonderPlugin {
         PonderPlugin.super.registerScenes(helper);
         PonderSceneRegistrationHelper<ItemProviderEntry<?, ?>> HELPER = helper.withKeyFunction(RegistryEntry::getId);
 
-
+        HELPER.forComponents(CLLBlocks.CABLE_WHEEL)
+            .addStoryBoard("cable_wheel/intro", CableWheelScenes::intro);
+        HELPER.forComponents(CLLBlocks.LARGE_CABLE_WHEEL)
+            .addStoryBoard("cable_wheel/large", CableWheelScenes::large);
+        HELPER.forComponents(CLLBlocks.TOWER_SHEAVE)
+            .addStoryBoard("tower_sheave/intro", TowerSheaveScenes::intro);
+        HELPER.forComponents(CLLBlocks.CABLE_GRIP)
+            .addStoryBoard("cable_grip/intro", CableGripScenes::intro);
+        HELPER.forComponents(CLLItems.IRON_CABLE, CLLItems.REINFORCED_CABLE, CLLItems.FLEXIBLE_CABLE, CLLBlocks.CABLE_WHEEL, CLLBlocks.LARGE_CABLE_WHEEL)
+            .addStoryBoard("cable/connecting", CableScenes::connecting)
+            .addStoryBoard("cable/load", CableScenes::load);
     }
 
     @Override
@@ -31,13 +44,8 @@ public class CLLPonderPlugin implements PonderPlugin {
         PonderPlugin.super.registerTags(helper);
         PonderTagRegistrationHelper<RegistryEntry<?, ?>> HELPER = helper.withKeyFunction(RegistryEntry::getId);
 
-
-    }
-
-    public static void honeyGlueEffect(CreateSceneBuilder scene, Vec3 pos) {
-        CreateSceneBuilder.EffectInstructions effects = scene.effects();
-        effects.emitParticles(pos,
-            effects.particleEmitterWithinBlockSpace(new DustParticleOptions((new Color(255, 232, 142)).asVectorF(), 1.0F),
-                Vec3.ZERO), 10.0F, 2);
+        HELPER.addToTag(AllCreatePonderTags.KINETIC_APPLIANCES)
+            .add(CLLBlocks.CABLE_WHEEL)
+            .add(CLLBlocks.LARGE_CABLE_WHEEL);
     }
 }

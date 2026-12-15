@@ -41,6 +41,9 @@ public class TowerSheaveBlockEntity extends SmartBlockEntity {
     public CableWheelBlockEntity getOwnerWheel() {
         if (level == null || owner == null)
             return null;
+        if (isVirtual())
+            return level.getBlockEntity(owner) instanceof CableWheelBlockEntity wheel ? wheel : null;
+
         CableWheelBlockEntity wheel = SimulatedHelper.findBlockEntity(level, ownerSubLevelId, owner, CableWheelBlockEntity.class);
         return wheel != null && java.util.Objects.equals(ownerSubLevelId, SimulatedHelper.getContainingSubLevelId(wheel)) ? wheel : null;
     }
@@ -55,8 +58,11 @@ public class TowerSheaveBlockEntity extends SmartBlockEntity {
 
     public void claim(CableWheelBlockEntity wheel, UUID id) {
         owner = wheel.getBlockPos().immutable();
-        ownerSubLevelId = SimulatedHelper.getContainingSubLevelId(wheel);
         cableId = id;
+        if (isVirtual())
+            return;
+
+        ownerSubLevelId = SimulatedHelper.getContainingSubLevelId(wheel);
         setChanged();
         sendData();
     }

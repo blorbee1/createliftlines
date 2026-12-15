@@ -36,5 +36,8 @@
   "liftlines.cable.error.wheel_unloaded": "The connected cable wheel is unloaded.",
   "liftlines.cable.valid_connection": "Valid cable route.",
   "itemGroup.liftlines": "Create: Lift Lines",
-  "itemGroup.section.liftlines": "Lift Lines"
+  "itemGroup.section.liftlines": "Lift Lines",
+  "item.liftlines.iron_cable.tooltip.summary": "A standard cable for _light carriages_ and chairlifts. It supports less weight than the reinforced cable.",
+  "item.liftlines.reinforced_cable.tooltip.summary": "A _stronger cable_ for heavier cabins and gondolas. It supports more weight and sags less under load.",
+  "item.liftlines.flexible_cable.tooltip.summary": "A _very strong, flexible cable_ for long spans. It can carry heavy loads, but _sags much more_ under their weight."
 }
