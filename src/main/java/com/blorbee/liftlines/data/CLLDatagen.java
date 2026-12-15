@@ -19,6 +19,7 @@ public class CLLDatagen {
         if (!event.getMods().contains(CreateLiftLines.MOD_ID))
             return;
 
+        REGISTRATE.addDataGenerator(ProviderType.ADVANCEMENT, CLLAdvancements::generate);
         REGISTRATE.addDataGenerator(ProviderType.RECIPE, provider -> {
             CraftingRecipes.generate(provider);
         });
@@ -30,6 +31,7 @@ public class CLLDatagen {
                 provider.add(entry.getKey(), entry.getValue().getAsString());
             }
 
+            CLLAdvancements.provideLang(provider::add);
             PonderIndex.addPlugin(new CLLPonderPlugin());
             PonderIndex.getLangAccess().provideLang(CreateLiftLines.MOD_ID, provider::add);
         });

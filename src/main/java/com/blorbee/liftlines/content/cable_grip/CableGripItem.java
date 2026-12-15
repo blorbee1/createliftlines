@@ -1,6 +1,7 @@
 package com.blorbee.liftlines.content.cable_grip;
 
 import com.blorbee.liftlines.content.cable.CablePath;
+import com.blorbee.liftlines.data.CLLAdvancements;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlockEntity;
 import dev.ryanhcode.sable.api.SubLevelAssemblyHelper;
 import dev.ryanhcode.sable.companion.math.BoundingBox3i;
@@ -128,8 +129,10 @@ public class CableGripItem extends BlockItem {
         SubLevelPhysicsSystem physics = SubLevelPhysicsSystem.get(level);
         if (subLevel != null) {
             BlockPos movedGrip = subLevel.getPlot().getCenterBlock();
-            if (level.getBlockEntity(movedGrip) instanceof CableGripBlockEntity activeGrip)
+            if (level.getBlockEntity(movedGrip) instanceof CableGripBlockEntity activeGrip) {
                 selected.reportGripLoad(activeGrip, subLevel.getUniqueId(), selectedPath.position(cableDistance), subLevel.getMassTracker().getMass(), false);
+                CLLAdvancements.GRIP.award(player);
+            }
         }
 
         if (subLevel != null && physics != null) {

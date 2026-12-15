@@ -11,6 +11,8 @@ import com.blorbee.liftlines.content.cable.CableRoute;
 import com.blorbee.liftlines.content.cable.CableItem;
 import com.blorbee.liftlines.content.cable.CableStrength;
 import com.blorbee.liftlines.config.ServerConfig;
+import com.blorbee.liftlines.data.CLLAdvancements;
+import com.blorbee.liftlines.registry.CLLBlocks;
 import com.blorbee.liftlines.content.cable.CableSpanLoad;
 import com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlockEntity;
 import com.blorbee.liftlines.content.cable.CableLoopPosition;
@@ -40,6 +42,8 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.neoforged.neoforge.common.util.FakePlayer;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.network.chat.Component;
 import com.simibubi.create.foundation.utility.CreateLang;
@@ -89,6 +93,7 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
     private int cableCost;
     private double cablePhase;
     private double cableTravel;
+    private UUID liftBuilder;
     private boolean blockedByGrip;
     private float cableLoad = 1;
     private float publishedImpact = Float.NaN;
@@ -744,6 +749,25 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
         return super.propagateRotationTo(target, from, to, diff, axes, cogs);
     }
 
+    public void trackLiftBuilder(Player player) {
+        if (cableOwner && player instanceof ServerPlayer && !(player instanceof FakePlayer)) {
+            liftBuilder = player.getUUID();
+            setChanged();
+        }
+    }
+
+    private void awardMovingLift() {
+        Player player = level.getPlayerByUUID(liftBuilder);
+        if (player == null)
+            return;
+
+        CLLAdvancements.POWER.award(player);
+        if (getBlockState().is(CLLBlocks.LARGE_CABLE_WHEEL.get()))
+            CLLAdvancements.LARGE.award(player);
+        liftBuilder = null;
+        setChanged();
+    }
+
     private void indexRoute() {
         if (indexedSheaves != sheaves && level instanceof ServerLevel server) {
             indexedSheaves = sheaves;
@@ -895,6 +919,9 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
 
         if (checkSupportMovement(other) || checkForSnap())
             return;
+
+        if (liftBuilder != null && step != 0 && other.getSpeed() != 0)
+            awardMovingLift();
 
         sendCableSnapshot();
     }
@@ -1236,6 +1263,7 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
         cableType = "";
         cableCost = 0;
         cableId = null;
+        liftBuilder = null;
 
         leftPoints = List.of();
         rightPoints = List.of();
@@ -1265,6 +1293,7 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
             other.cableType = "";
             other.cableCost = 0;
             other.cableId = null;
+            other.liftBuilder = null;
             other.blockedByGrip = false;
             other.cableLoad = 1;
             other.sheaves = List.of();
@@ -1332,6 +1361,8 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
         tag.put("CableSheaves", route);
         if (cableOwner && !supportOffsets.isEmpty())
             tag.put("CableSupportOffsets", writePoints(supportOffsets));
+        if (!clientPacket && liftBuilder != null)
+            tag.putUUID("LiftBuilder", liftBuilder);
         tag.putDouble("CablePhase", cablePhase);
         tag.putDouble("CableTravel", cableTravel);
         tag.putBoolean("CableBlocked", blockedByGrip);
@@ -1361,6 +1392,7 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
         linkedPos = tag.contains("CableWheel") ? BlockPos.of(tag.getLong("CableWheel")) : null;
         linkedSubLevelId = linkedPos != null && tag.hasUUID("CableWheelSubLevel") ? tag.getUUID("CableWheelSubLevel") : null;
         cableOwner = tag.getBoolean("CableOwner");
+        liftBuilder = cableOwner && tag.hasUUID("LiftBuilder") ? tag.getUUID("LiftBuilder") : null;
         receivingLinkedRotation = tag.getBoolean("CableReceivesRotation");
         linkedRotationSpeed = tag.getFloat("CableLinkedSpeed");
         linkedRotationCapacity = tag.getFloat("CableLinkedCapacity");

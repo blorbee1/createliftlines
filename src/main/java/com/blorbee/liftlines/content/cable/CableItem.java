@@ -6,6 +6,7 @@ import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.LongArrayTag;
 import com.blorbee.liftlines.registry.CLLBlocks;
+import com.blorbee.liftlines.data.CLLAdvancements;
 import net.minecraft.nbt.Tag;
 import javax.annotation.Nullable;
 import java.util.Optional;
@@ -215,12 +216,30 @@ public class CableItem extends Item {
             return InteractionResult.CONSUME;
         }
 
+        CLLAdvancements.LOOP.award(player);
+        first.trackLiftBuilder(player);
+        if (!validation.pairs().isEmpty())
+            CLLAdvancements.TOWER.award(player);
+        if (strength == CableStrength.FLEXIBLE && hasLongSpan(level, firstCenter, secondCenter, validation.pairs()))
+            CLLAdvancements.LONG_SPAN.award(player);
+
         clearSelection(stack);
         message(player, "liftlines.cable.connected");
         if (!infinite)
             ChainConveyorBlockEntity.getChainsFromInventory(player, stack, cost, false);
 
         return InteractionResult.CONSUME;
+    }
+
+    private static boolean hasLongSpan(Level level, Vector3d start, Vector3d end, List<CableRoute.Pair> towers) {
+        Vector3d previous = start;
+        for (CableRoute.Pair pair : towers) {
+            Vector3d center = CableRoute.worldPairCenter(level, pair);
+            if (previous.distanceSquared(center) >= 128 * 128)
+                return true;
+            previous = center;
+        }
+        return previous.distanceSquared(end) >= 128 * 128;
     }
 
     private static void writeSelection(ItemStack stack, Level level, CableWheelBlockEntity wheel, List<BlockPos> sheaves, List<CableRoute.Pair> pairs) {
