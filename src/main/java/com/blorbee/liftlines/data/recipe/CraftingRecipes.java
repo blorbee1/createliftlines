@@ -29,11 +29,11 @@ public class CraftingRecipes {
             .save(provider);
 
         MechanicalCraftingRecipeBuilder.shapedRecipe(CLLBlocks.LARGE_CABLE_WHEEL)
-            .patternLine(" III ")
-            .patternLine("IB BI")
-            .patternLine("I S I")
-            .patternLine("IB BI")
-            .patternLine(" III ")
+            .patternLine("IIIII")
+            .patternLine("IBBBI")
+            .patternLine("IBSBI")
+            .patternLine("IBBBI")
+            .patternLine("IIIII")
             .key('I', AllBlocks.INDUSTRIAL_IRON_BLOCK)
             .key('B', AllItems.BRASS_SHEET)
             .key('S', AllBlocks.SHAFT)
@@ -80,14 +80,14 @@ public class CraftingRecipes {
             .unlockedBy("has_iron_cable", RegistrateRecipeProvider.has(CLLItems.IRON_CABLE))
             .save(provider);
 
-        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, CLLItems.FLEXIBLE_CABLE, 6)
-            .pattern("III")
-            .pattern("SCS")
-            .pattern("III")
-            .define('I', Items.SLIME_BALL)
-            .define('S', Items.STRING)
-            .define('C', AllItems.IRON_SHEET)
-            .unlockedBy("has_slime_ball", RegistrateRecipeProvider.has(Items.SLIME_BALL))
+        ShapedRecipeBuilder.shaped(RecipeCategory.MISC, CLLItems.FLEXIBLE_CABLE, 4)
+            .pattern("RRR")
+            .pattern("SBS")
+            .pattern("RRR")
+            .define('R', CLLItems.REINFORCED_CABLE)
+            .define('S', Items.SLIME_BALL)
+            .define('B', AllItems.BRASS_SHEET)
+            .unlockedBy("has_reinforced_cable", RegistrateRecipeProvider.has(CLLItems.REINFORCED_CABLE))
             .save(provider);
     }
 }
