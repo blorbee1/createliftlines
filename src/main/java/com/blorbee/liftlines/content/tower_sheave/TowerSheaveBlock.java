@@ -57,7 +57,10 @@ public class TowerSheaveBlock extends Block implements IBE<TowerSheaveBlockEntit
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext context) {
-        return defaultBlockState().setValue(AXIS, context.getHorizontalDirection().getClockWise().getAxis());
+        Direction.Axis axle = context.getClickedFace().getAxis();
+        if (axle.isVertical())
+            axle = context.getHorizontalDirection().getClockWise().getAxis();
+        return defaultBlockState().setValue(AXIS, axle);
     }
 
     @Override
