@@ -1,5 +1,6 @@
 package com.blorbee.liftlines;
 
+import com.blorbee.liftlines.registry.CLLSoundEvents;
 import com.blorbee.liftlines.config.ServerConfig;
 import com.blorbee.liftlines.content.cable_wheel.CableView;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlockItem;
@@ -48,6 +49,7 @@ public class CreateLiftLines {
         CLLBlockEntityTypes.register();
         CLLItems.register();
         CLLAdvancements.register(modEventBus);
+        CLLSoundEvents.register(modEventBus);
         CLLCreativeTab.register(modEventBus);
 
         modEventBus.addListener(EventPriority.HIGHEST, CLLDatagen::gatherData);

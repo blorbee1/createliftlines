@@ -1,5 +1,6 @@
 package com.blorbee.liftlines.content.cable_wheel;
 
+import com.blorbee.liftlines.registry.CLLSoundEvents;
 import com.blorbee.liftlines.content.cable.CablePhysicsObject;
 import com.blorbee.liftlines.compat.simulated.SimulatedHelper;
 import dev.ryanhcode.sable.sublevel.SubLevel;
@@ -31,8 +32,6 @@ import net.minecraft.core.particles.ItemParticleOption;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.level.GameRules;
@@ -991,7 +990,6 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
 
         Vec3 point = origin.add(offset);
         BlockPos pos = BlockPos.containing(point);
-        level.playSound(null, pos, SoundEvents.CHAIN_BREAK, SoundSource.BLOCKS, 1, .8f);
         disconnect(pos, ServerConfig.DROP_CABLE_ON_SNAP.get(), new Vector3d(point.x, point.y, point.z));
 
         return true;
@@ -1025,7 +1023,6 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
             if (++overloadTicks[i] >= OVERLOAD_TICKS_TO_SNAP) {
                 Vector3dc point = load.position();
                 BlockPos snapPos = BlockPos.containing(point.x(), point.y(), point.z());
-                level.playSound(null, snapPos, SoundEvents.CHAIN_BREAK, SoundSource.BLOCKS, 1, .8f);
                 disconnect(snapPos, ServerConfig.DROP_CABLE_ON_SNAP.get(), point);
                 return true;
             }
@@ -1231,6 +1228,11 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
             linkedWheel = null;
 
         if (linkedPos != null && level instanceof ServerLevel server) {
+            Vec3 soundPos = precisePosition == null
+                ? SimulatedHelper.projectOutOfSubLevels(server, Vec3.atCenterOf(dropPos))
+                : new Vec3(precisePosition.x(), precisePosition.y(), precisePosition.z());
+            CLLSoundEvents.CABLE_BREAK.play(server, soundPos);
+
             if (cableId != null) {
                 CableRoutes.get(server).forget(cableId);
                 indexedSheaves = null;

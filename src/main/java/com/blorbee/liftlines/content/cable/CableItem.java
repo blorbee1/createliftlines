@@ -1,5 +1,6 @@
 package com.blorbee.liftlines.content.cable;
 
+import com.blorbee.liftlines.registry.CLLSoundEvents;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlockEntity;
 import com.blorbee.liftlines.compat.simulated.SimulatedHelper;
 import dev.ryanhcode.sable.sublevel.SubLevel;
@@ -216,6 +217,7 @@ public class CableItem extends Item {
             return InteractionResult.CONSUME;
         }
 
+        CLLSoundEvents.CABLE_CONNECT.play(level, secondCenter);
         CLLAdvancements.LOOP.award(player);
         first.trackLiftBuilder(player);
         if (!validation.pairs().isEmpty())

@@ -5,8 +5,6 @@ import com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlockEntity;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.LivingEntity;
@@ -38,7 +36,6 @@ public final class CableShearing {
 
         if (!level.isClientSide) {
             wheel.disconnect(pos);
-            level.playSound(null, pos, SoundEvents.SHEEP_SHEAR, SoundSource.BLOCKS, 1, 1);
             if (!player.getAbilities().instabuild)
                 stack.hurtAndBreak(1, player, LivingEntity.getSlotForHand(hand));
         }

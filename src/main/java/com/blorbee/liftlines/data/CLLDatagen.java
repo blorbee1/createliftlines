@@ -1,5 +1,6 @@
 package com.blorbee.liftlines.data;
 
+import com.blorbee.liftlines.registry.CLLSoundEvents;
 import com.blorbee.liftlines.CreateLiftLines;
 import com.blorbee.liftlines.data.recipe.CraftingRecipes;
 import com.blorbee.liftlines.ponder.CLLPonderPlugin;
@@ -19,6 +20,7 @@ public class CLLDatagen {
         if (!event.getMods().contains(CreateLiftLines.MOD_ID))
             return;
 
+        CLLSoundEvents.generate(event);
         REGISTRATE.addDataGenerator(ProviderType.ADVANCEMENT, CLLAdvancements::generate);
         REGISTRATE.addDataGenerator(ProviderType.RECIPE, provider -> {
             CraftingRecipes.generate(provider);
@@ -32,6 +34,7 @@ public class CLLDatagen {
             }
 
             CLLAdvancements.provideLang(provider::add);
+            CLLSoundEvents.provideLang(provider::add);
             PonderIndex.addPlugin(new CLLPonderPlugin());
             PonderIndex.getLangAccess().provideLang(CreateLiftLines.MOD_ID, provider::add);
         });
