@@ -2,6 +2,7 @@ package com.blorbee.liftlines.mixin;
 
 import com.blorbee.liftlines.CreateLiftLines;
 import com.blorbee.liftlines.registry.CLLCreativeTab;
+import com.mojang.blaze3d.systems.RenderSystem;
 import dev.simulated_team.simulated.mixin.accessor.CreativeModeInventoryScreenAccessor;
 import dev.simulated_team.simulated.mixin.accessor.CreativeModeInventoryScreenSelectedTabAccessor;
 import dev.simulated_team.simulated.registrate.simulated_tab.SimulatedCreativeTab;
@@ -32,12 +33,15 @@ public abstract class CreativeModeInventoryScreenMixin {
         if (!visible)
             return;
 
+        RenderSystem.enableDepthTest();
+        RenderSystem.setShaderColor(1, 1, 1, 1);
         int textX = x + 5;
 
         Component title = Component.translatable("itemGroup.section.liftlines");
         graphics.blitSprite(BANNER, x, y, 162, 18);
         graphics.fill(x + 2, y + 2, textX + 3 + net.minecraft.client.Minecraft.getInstance().font.width(title), y + 16, BANNER_TITLE_BACKGROUND);
         SimulatedCreativeTab.drawAuraText(graphics, title, BANNER_TITLE_SHADOW, BANNER_TITLE_COLOR, textX, y + 5);
+        RenderSystem.disableDepthTest();
     }
 
     @Inject(method = "removed", at = @At("HEAD"))
