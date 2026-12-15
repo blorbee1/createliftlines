@@ -193,7 +193,6 @@ public final class CableRoute {
         TURN_TOO_SHARP("liftlines.cable.error.turn_too_sharp"),
         SHEAVES_MISALIGNED("liftlines.cable.error.sheaves_misaligned"),
         ROUTE_CROSSES("liftlines.cable.error.route_crosses"),
-        SPAN_UNLOADED("liftlines.cable.error.span_unloaded"),
         SPAN_OBSTRUCTED("liftlines.cable.error.span_obstructed");
 
         public final String key;
@@ -226,6 +225,11 @@ public final class CableRoute {
     }
 
     public static Validation validateDetailed(Level level, BlockPos first, List<BlockPos> selections, @Nullable BlockPos last, CableStrength strength) {
+        return validateDetailed(level, first, selections, last, strength, radius(level, first), List.of());
+    }
+
+    public static Validation validateDetailed(Level level, BlockPos first, List<BlockPos> selections, @Nullable BlockPos last,
+                                               CableStrength strength, double wheelRadius, List<Pair> preview) {
         boolean hasSubLevel = Sable.HELPER.getContaining(level, first) != null
             || last != null && Sable.HELPER.getContaining(level, last) != null;
         for (BlockPos selected : selections)
@@ -241,13 +245,16 @@ public final class CableRoute {
         Vector3d previous = wheelCenter(first);
         Vector3d priorDirection = null;
         for (BlockPos selected : selections) {
-            int spacing = (int) Math.round(radius(level, first) * 2);
-            Vector3d guess = sheaveCenter(selected).sub(previous);
-            Failure pairing = pairFailure(level, selected, spacing, guess);
-            if (pairing != null)
-                return Validation.fail(pairing);
+            Pair pair = result.size() < preview.size() ? preview.get(result.size()) : null;
+            if (pair == null || level.isLoaded(selected) && level.isLoaded(pair.left()) && level.isLoaded(pair.right())) {
+                int spacing = (int) Math.round(wheelRadius * 2);
+                Vector3d guess = sheaveCenter(selected).sub(previous);
+                Failure pairing = pairFailure(level, selected, spacing, guess);
 
-            Pair pair = findPair(level, selected, guess, spacing);
+                if (pairing != null)
+                    return Validation.fail(pairing);
+                pair = findPair(level, selected, guess, spacing);
+            }
 
             if (pair == null)
                 return Validation.fail(Failure.SPAN_TOO_SHORT);
@@ -255,14 +262,14 @@ public final class CableRoute {
             for (BlockPos pos : pair.row(true)) {
                 if (!used.add(pos))
                     return Validation.fail(Failure.SHEAVE_REPEATED);
-                if (sheaveInUse(level, pos))
+                if ((!level.isClientSide || level.isLoaded(pos)) && sheaveInUse(level, pos))
                     return Validation.fail(Failure.SHEAVE_IN_USE);
             }
 
             for (BlockPos pos : pair.row(false)) {
                 if (!used.add(pos))
                     return Validation.fail(Failure.SHEAVE_REPEATED);
-                if (sheaveInUse(level, pos))
+                if ((!level.isClientSide || level.isLoaded(pos)) && sheaveInUse(level, pos))
                     return Validation.fail(Failure.SHEAVE_IN_USE);
             }
 
@@ -315,10 +322,10 @@ public final class CableRoute {
             Vector3d endPoint = last == null ? new Vector3d(result.getLast().center()).add(new Vector3d(priorDirection).normalize().mul(8)) : wheelCenter(last);
             BlockPos end = last == null ? BlockPos.containing(endPoint.x, endPoint.y, endPoint.z) : last;
 
-            if (last != null && !validSpanGeometry(first, last, result, radius(level, first)))
+            if (last != null && !validSpanGeometry(first, last, result, wheelRadius))
                 return Validation.fail(Failure.SPAN_TOO_SHORT);
 
-            Spans spans = spans(first, end, result, radius(level, first));
+            Spans spans = spans(first, end, result, wheelRadius);
             int count = last == null ? spans.left().size() - 1 : spans.left().size();
 
             for (int i = 0; i < count; i++) {
@@ -464,8 +471,8 @@ public final class CableRoute {
         for (int i = 0; i <= count; i++) {
             Vector3d point = new Vector3d(span.start()).fma((double) i / count, delta);
             BlockPos worldPos = BlockPos.containing(point.x, point.y, point.z);
-            if (!level.isLoaded(worldPos))
-                return Failure.SPAN_UNLOADED;
+            if (level.isClientSide && !level.isLoaded(worldPos))
+                continue;
 
             Vec3 world = new Vec3(point.x, point.y, point.z);
             Boolean blocked = Sable.HELPER.runIncludingSubLevels(level, world, Boolean.TRUE, null, (subLevel, localPos) -> {
@@ -541,8 +548,8 @@ public final class CableRoute {
             Vector3d point = new Vector3d(span.start()).fma((double) i / count, delta);
             BlockPos pos = BlockPos.containing(point.x, point.y, point.z);
 
-            if (!level.isLoaded(pos))
-                return Failure.SPAN_UNLOADED;
+            if (level.isClientSide && !level.isLoaded(pos))
+                continue;
 
             BlockState state = level.getBlockState(pos);
             if (state.getBlock() instanceof com.blorbee.liftlines.content.cable_wheel.CableWheelPartBlock) {

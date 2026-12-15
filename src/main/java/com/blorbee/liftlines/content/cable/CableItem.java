@@ -4,6 +4,8 @@ import com.blorbee.liftlines.content.cable_wheel.CableWheelBlockEntity;
 import com.blorbee.liftlines.compat.simulated.SimulatedHelper;
 import dev.ryanhcode.sable.sublevel.SubLevel;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.LongArrayTag;
+import com.blorbee.liftlines.registry.CLLBlocks;
 import net.minecraft.nbt.Tag;
 import javax.annotation.Nullable;
 import java.util.Optional;
@@ -35,7 +37,8 @@ import java.util.List;
 public class CableItem extends Item {
     private static final String SELECTION = "LiftLinesWheel";
 
-    public record Selection(BlockPos first, List<BlockPos> sheaves, @Nullable UUID firstSubLevelId, List<Optional<UUID>> sheaveSubLevels) {}
+    public record Selection(BlockPos first, List<BlockPos> sheaves, @Nullable UUID firstSubLevelId,
+                            List<Optional<UUID>> sheaveSubLevels, boolean large, float speed, List<CableRoute.Pair> preview) {}
 
     private final CableStrength strength;
 
@@ -68,8 +71,16 @@ public class CableItem extends Item {
             sheaveSubLevels.add(entry.hasUUID("id") ? Optional.of(entry.getUUID("id")) : Optional.empty());
         }
 
+        List<CableRoute.Pair> preview = new ArrayList<>();
+        for (Tag value : route.getList("preview", Tag.TAG_LONG_ARRAY)) {
+            long[] row = ((LongArrayTag) value).getAsLongArray();
+            if (row.length == 6 && java.util.Arrays.stream(row, 2, 6).allMatch(extent -> extent >= 0 && extent <= 128))
+                preview.add(new CableRoute.Pair(BlockPos.of(row[0]), BlockPos.of(row[1]), (int) row[2], (int) row[3], (int) row[4], (int) row[5]));
+        }
+
         return new Selection(BlockPos.of(route.getLong("pos")), sheaves,
-            route.hasUUID("firstSubLevel") ? route.getUUID("firstSubLevel") : null, List.copyOf(sheaveSubLevels));
+            route.hasUUID("firstSubLevel") ? route.getUUID("firstSubLevel") : null, List.copyOf(sheaveSubLevels),
+            route.getBoolean("large"), route.getFloat("speed"), List.copyOf(preview));
     }
 
     @Override
@@ -113,7 +124,7 @@ public class CableItem extends Item {
                 return InteractionResult.CONSUME;
             }
 
-            writeSelection(stack, level, pos, List.of());
+            writeSelection(stack, level, first, List.of(), List.of());
             message(player, "liftlines.cable.first_wheel");
             return InteractionResult.CONSUME;
         }
@@ -151,7 +162,7 @@ public class CableItem extends Item {
                 return InteractionResult.CONSUME;
             }
 
-            writeSelection(stack, level, selected.first(), next);
+            writeSelection(stack, level, first, next, validation.pairs());
             message(player, "liftlines.cable.sheave_added");
             return InteractionResult.CONSUME;
         }
@@ -212,11 +223,19 @@ public class CableItem extends Item {
         return InteractionResult.CONSUME;
     }
 
-    private static void writeSelection(ItemStack stack, Level level, BlockPos first, List<BlockPos> sheaves) {
+    private static void writeSelection(ItemStack stack, Level level, CableWheelBlockEntity wheel, List<BlockPos> sheaves, List<CableRoute.Pair> pairs) {
+        BlockPos first = wheel.getBlockPos();
         CompoundTag data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         CompoundTag route = new CompoundTag();
         route.putString("dimension", level.dimension().location().toString());
         route.putLong("pos", first.asLong());
+        route.putBoolean("large", wheel.getBlockState().is(CLLBlocks.LARGE_CABLE_WHEEL.get()));
+        route.putFloat("speed", wheel.getSpeed());
+        ListTag preview = new ListTag();
+        for (CableRoute.Pair pair : pairs)
+            preview.add(new LongArrayTag(new long[] {pair.left().asLong(), pair.right().asLong(),
+                pair.leftNegative(), pair.leftPositive(), pair.rightNegative(), pair.rightPositive()}));
+        route.put("preview", preview);
         SubLevel firstSubLevel = Sable.HELPER.getContaining(level, first);
         if (firstSubLevel != null)
             route.putUUID("firstSubLevel", firstSubLevel.getUniqueId());

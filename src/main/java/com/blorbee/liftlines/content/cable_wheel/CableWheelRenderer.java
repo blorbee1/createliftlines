@@ -1,6 +1,8 @@
 package com.blorbee.liftlines.content.cable_wheel;
 
 import com.blorbee.liftlines.registry.CLLPartialModels;
+import com.blorbee.liftlines.content.cable.CableStrength;
+import net.minecraft.world.level.Level;
 import com.blorbee.liftlines.compat.simulated.SimulatedHelper;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -62,8 +64,15 @@ public class CableWheelRenderer extends KineticBlockEntityRenderer<CableWheelBlo
         if (left.size() < 2 || right.size() < 2)
             return;
 
+        double phase = be.getCablePhase() + (be.isCableBlocked() ? 0 : partialTicks * be.getSpeed() * Math.PI / 600 * be.getCableRadius());
+        List<Vector3d> loop = be.createCablePath(left, right).points();
+
+        renderSection(be.getLevel(), renderOrigin(be), state, be.getCableStrength(), pose, buffer, loop, phase);
+    }
+
+    public static void renderSection(Level level, Vec3 owner, BlockState state, CableStrength strength, PoseStack pose, MultiBufferSource buffer, List<Vector3d> loop, double phase) {
         VertexConsumer vertices = buffer.getBuffer(RenderType.cutout());
-        PartialModel knotModel = switch (be.getCableStrength()) {
+        PartialModel knotModel = switch (strength) {
             case IRON -> CLLPartialModels.CABLE_KNOT;
             case REINFORCED -> CLLPartialModels.REINFORCED_KNOT;
             case FLEXIBLE -> CLLPartialModels.FLEXIBLE_KNOT;
@@ -71,12 +80,8 @@ public class CableWheelRenderer extends KineticBlockEntityRenderer<CableWheelBlo
 
         SuperByteBuffer knot = CachedBuffers.partialFacing(knotModel, state, Direction.NORTH);
         TextureAtlasSprite sprite = knotModel.get().getParticleIcon(ModelData.EMPTY);
-        double phase = be.getCablePhase() + (be.isCableBlocked() ? 0 : partialTicks * be.getSpeed() * Math.PI / 600 * be.getCableRadius());
-
-        List<Vector3d> loop = be.createCablePath(left, right).points();
-
-        renderTexturedLoop(be, pose, vertices, loop, phase, sprite);
-        renderMovingKnots(be, pose, vertices, knot, loop, phase);
+        renderTexturedLoop(level, owner, pose, vertices, loop, phase, sprite);
+        renderMovingKnots(level, owner, pose, vertices, knot, loop, phase);
     }
 
     @Override
@@ -93,7 +98,7 @@ public class CableWheelRenderer extends KineticBlockEntityRenderer<CableWheelBlo
         return be.isVirtual() ? origin : SimulatedHelper.toGlobalWorldPosition(be, origin);
     }
 
-    private static void renderMovingKnots(CableWheelBlockEntity be, PoseStack pose, VertexConsumer vertices, SuperByteBuffer knot, List<Vector3d> points, double phase) {
+    private static void renderMovingKnots(Level level, Vec3 owner, PoseStack pose, VertexConsumer vertices, SuperByteBuffer knot, List<Vector3d> points, double phase) {
         if (points.size() < 2)
             return;
 
@@ -107,7 +112,6 @@ public class CableWheelRenderer extends KineticBlockEntityRenderer<CableWheelBlo
         double spacing = 1.0;
         double next = ((phase % spacing) + spacing) % spacing;
         double traversed = 0;
-        Vec3 owner = renderOrigin(be);
 
         for (int i = 1; i < points.size(); i++) {
             Vector3d a = points.get(i - 1), b = points.get(i);
@@ -120,7 +124,7 @@ public class CableWheelRenderer extends KineticBlockEntityRenderer<CableWheelBlo
 
             while (next < traversed + length) {
                 Vector3d pos = new Vector3d(a).fma(next - traversed, direction);
-                int light = LevelRenderer.getLightColor(be.getLevel(), BlockPos.containing(pos.x, pos.y, pos.z));
+                int light = LevelRenderer.getLightColor(level, BlockPos.containing(pos.x, pos.y, pos.z));
                 pose.pushPose();
                 pose.translate(pos.x - owner.x, pos.y - owner.y, pos.z - owner.z);
                 pose.mulPose(rotation);
@@ -133,8 +137,7 @@ public class CableWheelRenderer extends KineticBlockEntityRenderer<CableWheelBlo
         }
     }
 
-    private static void renderTexturedLoop(CableWheelBlockEntity be, PoseStack pose, VertexConsumer vertices, List<Vector3d> points, double phase, TextureAtlasSprite sprite) {
-        Vec3 owner = renderOrigin(be);
+    private static void renderTexturedLoop(Level level, Vec3 owner, PoseStack pose, VertexConsumer vertices, List<Vector3d> points, double phase, TextureAtlasSprite sprite) {
         double distance = 0;
 
         for (int i = 1; i < points.size(); i++) {
@@ -163,7 +166,7 @@ public class CableWheelRenderer extends KineticBlockEntityRenderer<CableWheelBlo
                 across.normalize().mul(3.0 / 32.0);
 
                 Vector3d up = new Vector3d(direction).cross(across).normalize().mul(3.0 / 32.0);
-                int light = LevelRenderer.getLightColor(be.getLevel(), BlockPos.containing(start.x + direction.x * local, start.y + direction.y * local, start.z + direction.z * local));
+                int light = LevelRenderer.getLightColor(level, BlockPos.containing(start.x + direction.x * local, start.y + direction.y * local, start.z + direction.z * local));
 
                 float vStart = sprite.getV((float) v0);
                 float vEnd = sprite.getV((float) Math.min(1, v0 + step));

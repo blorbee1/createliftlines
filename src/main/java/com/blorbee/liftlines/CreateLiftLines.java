@@ -1,6 +1,7 @@
 package com.blorbee.liftlines;
 
 import com.blorbee.liftlines.config.ServerConfig;
+import com.blorbee.liftlines.content.cable_wheel.CableView;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlockItem;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelKineticStats;
 import com.blorbee.liftlines.data.CLLDatagen;
@@ -41,6 +42,7 @@ public class CreateLiftLines {
     public CreateLiftLines(IEventBus modEventBus, ModContainer modContainer) {
         REGISTRATE.registerEventListeners(modEventBus);
 
+        modEventBus.addListener(CableView::register);
         CLLBlocks.register();
         CLLBlockEntityTypes.register();
         CLLItems.register();

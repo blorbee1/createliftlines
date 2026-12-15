@@ -23,7 +23,6 @@ import net.createmod.catnip.platform.CatnipServices;
 import com.simibubi.create.content.kinetics.base.IRotate;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntity;
 import com.simibubi.create.content.kinetics.base.GeneratingKineticBlockEntity;
-import dev.ryanhcode.sable.sublevel.system.SubLevelPhysicsSystem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ItemParticleOption;
@@ -120,6 +119,7 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
     private final List<CableLoadDeflection> rightLoads = new ArrayList<>();
     private int[] overloadTicks = new int[0];
     private List<CableRoute.Pair> sheaves = List.of();
+    private List<CableRoute.Pair> indexedSheaves;
     private boolean pendingSheaveReprojection;
     private List<Vector3d> supportOffsets = List.of();
     private int supportMovementTicks;
@@ -381,8 +381,7 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
     }
 
     public boolean hasActiveSpans() {
-        return !leftSpans.isEmpty() && leftSpans.stream().allMatch(CablePhysicsObject::isActive)
-            && rightSpans.size() == leftSpans.size() && rightSpans.stream().allMatch(CablePhysicsObject::isActive);
+        return !leftSpans.isEmpty() && rightSpans.size() == leftSpans.size() && leftPoints.size() >= 2 && rightPoints.size() >= 2;
     }
 
     public boolean ownsCable() {
@@ -588,10 +587,12 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
         other.linkedPos = worldPosition.immutable();
         other.linkedSubLevelId = SimulatedHelper.getContainingSubLevelId(this);
 
+        indexedSheaves = null;
         cableOwner = true;
         other.cableOwner = false;
         sheaves = List.copyOf(route);
         other.sheaves = List.of();
+        indexRoute();
         other.cableTravel = cableTravel;
         other.cableLoad = cableLoad;
         other.blockedByGrip = false;
@@ -736,6 +737,16 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
         return super.propagateRotationTo(target, from, to, diff, axes, cogs);
     }
 
+    private void indexRoute() {
+        if (indexedSheaves != sheaves && level instanceof ServerLevel server) {
+            indexedSheaves = sheaves;
+            if (linkedSubLevelId == null && SimulatedHelper.getContainingSubLevelId(this) == null && sheaves.stream().allMatch(pair -> pair.subLevelId() == null))
+                CableRoutes.get(server).remember(this);
+            else
+                CableRoutes.get(server).forget(cableId);
+        }
+    }
+
     @Override
     public void tick() {
         super.tick();
@@ -776,6 +787,12 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
         updateCrossSubLevelRotation();
         if (!cableOwner && isCrossSubLevelLink())
             updateNetworkImpact();
+
+        if (!cableOwner && linkedPos != null && cableId != null && linkedSubLevelId == null
+            && level instanceof ServerLevel server && server.getGameTime() % 20 == 0
+            && SimulatedHelper.getContainingSubLevelId(this) == null)
+            CableRoutes.get(server).wakeOwner(server, cableId, linkedPos);
+
         if (!cableOwner || linkedPos == null)
             return;
 
@@ -783,6 +800,8 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
             cableId = UUID.randomUUID();
             setChanged();
         }
+
+        indexRoute();
 
         if (!SimulatedHelper.isSupportLoaded(level, linkedSubLevelId, linkedPos)) {
             stopPhysics();
@@ -795,10 +814,6 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
             disconnect();
             return;
         }
-
-        SubLevelPhysicsSystem system = SubLevelPhysicsSystem.get(level);
-        if (system == null)
-            return;
 
         for (CableRoute.Pair pair : sheaves) {
             List<BlockPos> rollers = new ArrayList<>(pair.row(true));
@@ -822,7 +837,7 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
             }
         }
 
-        if (!hasActiveSpans()) {
+        if (leftSpans.isEmpty()) {
             stopPhysics();
             CableRoute.Spans spans = CableRoute.worldSpans(level, this, other, sheaves, getCableRadius());
 
@@ -830,16 +845,6 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
                 leftSpans.add(new CablePhysicsObject(span.start(), span.end(), 0));
             for (CableRoute.Span span : spans.right())
                 rightSpans.add(new CablePhysicsObject(span.start(), span.end(), 0));
-
-            for (CablePhysicsObject span : leftSpans)
-                if (!system.getTicketManager().wouldBeLoaded(level, span)) { stopPhysics(); return; }
-            for (CablePhysicsObject span : rightSpans)
-                if (!system.getTicketManager().wouldBeLoaded(level, span)) { stopPhysics(); return; }
-
-            for (CablePhysicsObject span : leftSpans)
-                system.addObject(span);
-            for (CablePhysicsObject span : rightSpans)
-                system.addObject(span);
 
             while (leftLoads.size() < leftSpans.size())
                 leftLoads.add(new CableLoadDeflection());
@@ -1019,6 +1024,8 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
 
         CompoundTag tag = new CompoundTag();
         tag.putBoolean("CableSnapshotOnly", true);
+        tag.putDouble("CableTravel", cableTravel);
+        tag.putDouble("CablePhase", cablePhase);
         tag.put("LeftCable", writePoints(leftPoints));
         tag.put("RightCable", writePoints(rightPoints));
 
@@ -1034,6 +1041,22 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
 
         for (ServerPlayer player : players)
             player.connection.send(packet);
+
+        List<Vector3d> loop = null;
+        AABB bounds = null;
+        for (ServerPlayer player : server.players()) {
+            if (players.contains(player))
+                continue;
+
+            if (bounds == null)
+                bounds = getRenderBoundingBox().inflate(72);
+            if (!bounds.contains(player.position()))
+                continue;
+
+            if (loop == null)
+                loop = getCablePath().points();
+            CableView.send(player, this, loop);
+        }
     }
 
     private void readCableSnapshot(CompoundTag tag) {
@@ -1059,15 +1082,6 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
     }
 
     private void stopPhysics() {
-        if (level != null && !level.isClientSide) {
-            SubLevelPhysicsSystem system = SubLevelPhysicsSystem.get(level);
-            if (system != null) {
-                for (CablePhysicsObject span : leftSpans)
-                    if (span.isActive()) system.removeObject(span);
-                for (CablePhysicsObject span : rightSpans)
-                    if (span.isActive()) system.removeObject(span);
-            }
-        }
         leftSpans.clear();
         rightSpans.clear();
         overloadTicks = new int[0];
@@ -1183,8 +1197,11 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
             linkedWheel = null;
 
         if (linkedPos != null && level instanceof ServerLevel server) {
-            if (cableId != null)
+            if (cableId != null) {
+                CableRoutes.get(server).forget(cableId);
+                indexedSheaves = null;
                 CableGripBlockEntity.detachFromCable(server, cableId);
+            }
 
             if (cableOwner) {
                 sendCableBreakParticles(server);
@@ -1325,6 +1342,10 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
     @Override
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         if (clientPacket && tag.getBoolean("CableSnapshotOnly")) {
+            if (Math.abs(cableTravel - tag.getDouble("CableTravel")) > Math.max(1, Math.abs(getSpeed()) * Math.PI / 600 * getCableRadius() * 3)) {
+                cableTravel = tag.getDouble("CableTravel");
+                cablePhase = tag.getDouble("CablePhase");
+            }
             readCableSnapshot(tag);
             return;
         }

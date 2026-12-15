@@ -23,6 +23,11 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
+import com.blorbee.liftlines.content.cable_wheel.CableView;
+import com.blorbee.liftlines.registry.CLLBlocks;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.UUID;
 import java.util.Collections;
 import java.util.Set;
 import java.util.WeakHashMap;
@@ -32,6 +37,21 @@ import java.util.WeakHashMap;
 public final class CableRenderEvents {
     private static final Set<CableWheelBlockEntity> WHEELS = Collections.newSetFromMap(new WeakHashMap<>());
     private static final double RENDER_DISTANCE_SQUARED = 64 * 64;
+
+    private record Remote(CableView view, long tick) {}
+    private static final Map<UUID, Remote> REMOTE = new HashMap<>();
+
+    public static void receive(CableView view) {
+        var level = Minecraft.getInstance().level;
+        if (level != null && level.dimension().location().equals(view.dimension()))
+            REMOTE.put(view.id(), new Remote(view, level.getGameTime()));
+    }
+
+    @SubscribeEvent
+    public static void logout(net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut event) {
+        REMOTE.clear();
+        WHEELS.clear();
+    }
 
     public static void track(CableWheelBlockEntity wheel) {
         WHEELS.add(wheel);
@@ -85,11 +105,23 @@ public final class CableRenderEvents {
             }
 
             if (drawCable) {
+                REMOTE.remove(wheel.getCableId());
                 Vec3 world = SimulatedHelper.toGlobalWorldPosition(wheel, Vec3.atLowerCornerOf(pos));
                 pose.pushPose();
                 pose.translate(world.x - camera.x, world.y - camera.y, world.z - camera.z);
                 CableWheelRenderer.renderCable(wheel, partial, pose, buffers);
                 pose.popPose();
+            }
+        }
+
+        long now = minecraft.level.getGameTime();
+        REMOTE.values().removeIf(remote -> now < remote.tick() || now - remote.tick() > 5 || !remote.view().dimension().equals(minecraft.level.dimension().location()));
+
+        for (Remote remote : REMOTE.values()) {
+            for (CableView.Section section : remote.view().sections()) {
+                double phase = section.phase() + (now - remote.tick() + partial) * remote.view().speed();
+                CableWheelRenderer.renderSection(minecraft.level, camera, CLLBlocks.CABLE_WHEEL.getDefaultState(),
+                    remote.view().strength(), pose, buffers, section.points(), phase);
             }
         }
 

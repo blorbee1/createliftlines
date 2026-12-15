@@ -1,10 +1,13 @@
 package com.blorbee.liftlines.content.cable.client;
 
 import com.blorbee.liftlines.CreateLiftLines;
+import com.blorbee.liftlines.registry.CLLBlocks;
+import com.blorbee.liftlines.registry.CLLBlockEntityTypes;
 import com.blorbee.liftlines.compat.simulated.SimulatedHelper;
 import com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlockEntity;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.sublevel.SubLevel;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import com.simibubi.create.content.equipment.blueprint.BlueprintOverlayRenderer;
 import com.simibubi.create.content.kinetics.chainConveyor.ChainConveyorBlockEntity;
@@ -60,8 +63,15 @@ public final class CableRoutePreview {
             return;
 
         CableWheelBlockEntity firstWheel = SimulatedHelper.findBlockEntity(level, selection.firstSubLevelId(), selection.first(), CableWheelBlockEntity.class);
-        if (firstWheel == null)
-            return;
+        if (firstWheel == null) {
+            if (selection.firstSubLevelId() != null || level.isLoaded(selection.first()))
+                return;
+
+            Block block = selection.large() ? CLLBlocks.LARGE_CABLE_WHEEL.get() : CLLBlocks.CABLE_WHEEL.get();
+            firstWheel = new CableWheelBlockEntity(CLLBlockEntityTypes.CABLE_WHEEL.get(), selection.first(), block.defaultBlockState());
+            firstWheel.setLevel(level);
+            firstWheel.setSpeed(selection.speed());
+        }
 
         BlockPos hovered = null;
         if (minecraft.hitResult instanceof BlockHitResult hit && hit.getType() == HitResult.Type.BLOCK) {
@@ -74,7 +84,8 @@ public final class CableRoutePreview {
         boolean candidateWheel = hovered != null && CableWheel.canConnect(level, hovered) && !hovered.equals(selection.first());
 
         List<BlockPos> chosen = new ArrayList<>(selection.sheaves());
-        List<CableRoute.Pair> selectedRoute = CableRoute.validate(level, selection.first(), chosen, null, cable.getStrength());
+        List<CableRoute.Pair> selectedRoute = CableRoute.validateDetailed(level, selection.first(), chosen, null,
+            cable.getStrength(), firstWheel.getCableRadius(), selection.preview()).pairs();
 
         boolean alreadySelected = candidateSheave && selectedRoute != null && isSelected(selectedRoute, hovered);
         if (candidateSheave && !alreadySelected)
@@ -84,7 +95,8 @@ public final class CableRoutePreview {
         SubLevel hoveredSubLevel = hovered == null ? null : Sable.HELPER.getContaining(level, hovered);
         CableWheelBlockEntity secondWheel = !candidateWheel ? null : SimulatedHelper.findBlockEntity(level,
             hoveredSubLevel == null ? null : hoveredSubLevel.getUniqueId(), hovered, CableWheelBlockEntity.class);
-        CableRoute.Validation validation = CableRoute.validateDetailed(level, selection.first(), chosen, endpoint, cable.getStrength());
+        CableRoute.Validation validation = CableRoute.validateDetailed(level, selection.first(), chosen, endpoint,
+            cable.getStrength(), firstWheel.getCableRadius(), selection.preview());
         List<CableRoute.Pair> route = validation.pairs();
 
         String error = validation.failure() == null ? "liftlines.cable.invalid_route" : validation.failure().key;
@@ -124,7 +136,7 @@ public final class CableRoutePreview {
         }
 
         if (!valid) {
-            route = CableRoute.validate(level, selection.first(), selection.sheaves(), null, cable.getStrength());
+            route = selectedRoute;
             if (route == null) route = List.of();
             if ((candidateSheave || candidateWheel) && level.getGameTime() % 12 == 0)
                 minecraft.player.displayClientMessage(CableRoute.errorMessage(error, cable.getStrength()).copy().withStyle(ChatFormatting.RED), true);
@@ -195,7 +207,7 @@ public final class CableRoutePreview {
 
             if (forward.lengthSquared() > 1e-8) {
                 forward.normalize();
-                Vector3d side = new Vector3d(-forward.z, 0, forward.x).mul(CableRoute.radius(level, selection.first()));
+                Vector3d side = new Vector3d(-forward.z, 0, forward.x).mul(firstWheel.getCableRadius());
 
                 draw(level, minecraft, List.of(new Vector3d(from).add(side), new Vector3d(to).add(side)), INVALID);
                 draw(level, minecraft, List.of(new Vector3d(from).sub(side), new Vector3d(to).sub(side)), INVALID);
