@@ -1,6 +1,7 @@
 package com.blorbee.liftlines.content.cable_grip;
 
 import com.blorbee.liftlines.content.cable.CableLoopPosition;
+import com.blorbee.liftlines.compat.simulated.SimulatedHelper;
 import com.blorbee.liftlines.content.cable.CablePath;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlockEntity;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
@@ -41,6 +42,8 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
     @Nullable
     private BlockPos wheelPos;
     @Nullable
+    private UUID wheelSubLevelId;
+    @Nullable
     private UUID cableId;
     private double distance;
     private double lastCableTravel;
@@ -77,12 +80,17 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
         wheelPos = wheel.immutable();
         cableId = id;
         distance = position;
-        if (level != null && level.getBlockEntity(wheel) instanceof CableWheelBlockEntity cableWheel && id.equals(cableWheel.getCableId())) {
+        CableWheelBlockEntity cableWheel = level != null && level.getBlockEntity(wheel) instanceof CableWheelBlockEntity found
+            ? found : level == null ? null : SimulatedHelper.findBlockEntityIncludingSubLevels(level, wheel, CableWheelBlockEntity.class);
+        wheelSubLevelId = cableWheel == null ? null : SimulatedHelper.getContainingSubLevelId(cableWheel);
+
+        if (cableWheel != null && id.equals(cableWheel.getCableId())) {
             lastCableTravel = cableWheel.getCableTravel();
             hasTravelReference = true;
         } else {
             hasTravelReference = false;
         }
+
         blocked = false;
         lagTicks = 0;
         settleTicks = 0;
@@ -103,9 +111,13 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
         }
         updateCollision(true);
 
-        if (!server.isLoaded(wheelPos))
+        if (wheelSubLevelId == null && !server.isLoaded(wheelPos))
             return;
-        if (!(server.getBlockEntity(wheelPos) instanceof CableWheelBlockEntity wheel) || !cableId.equals(wheel.getCableId())) {
+
+        CableWheelBlockEntity wheel = SimulatedHelper.findBlockEntity(server, wheelSubLevelId, wheelPos, CableWheelBlockEntity.class);
+        if (wheelSubLevelId != null && (wheel == null || !wheelSubLevelId.equals(SimulatedHelper.getContainingSubLevelId(wheel))))
+            return;
+        if (wheel == null || !cableId.equals(wheel.getCableId())) {
             detach();
             return;
         }
@@ -292,6 +304,7 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
     public void detach() {
         clearConstraint();
         wheelPos = null;
+        wheelSubLevelId = null;
         cableId = null;
         updateCollision(false);
         setChanged();
@@ -315,6 +328,8 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
         super.write(tag, registries, clientPacket);
         if (wheelPos != null && cableId != null) {
             tag.putLong("CableWheel", wheelPos.asLong());
+            if (wheelSubLevelId != null)
+                tag.putUUID("CableWheelSubLevel", wheelSubLevelId);
             tag.putUUID("CableId", cableId);
             tag.putDouble("CableDistance", distance);
             tag.putDouble("CableTravelReference", lastCableTravel);
@@ -331,6 +346,7 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
             wheelPos = null;
             cableId = null;
         }
+        wheelSubLevelId = wheelPos != null && tag.hasUUID("CableWheelSubLevel") ? tag.getUUID("CableWheelSubLevel") : null;
         distance = tag.getDouble("CableDistance");
         lastCableTravel = tag.getDouble("CableTravelReference");
         hasTravelReference = tag.getBoolean("HasCableTravelReference");

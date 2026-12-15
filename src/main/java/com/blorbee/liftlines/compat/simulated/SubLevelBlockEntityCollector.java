@@ -1,4 +1,4 @@
-package com.blorbee.liftlines.util;
+package com.blorbee.liftlines.compat.simulated;
 
 import dev.ryanhcode.sable.api.block.BlockEntitySubLevelActor;
 import dev.ryanhcode.sable.api.sublevel.SubLevelContainer;
@@ -16,7 +16,7 @@ import java.util.*;
 public final class SubLevelBlockEntityCollector {
     @Nullable
     public static SubLevel getSubLevel(Level level, @Nullable UUID subLevelId) {
-        if (level == null || level.isClientSide)
+        if (level == null || subLevelId == null)
             return null;
         SubLevelContainer container = SubLevelContainer.getContainer(level);
         if (container == null)

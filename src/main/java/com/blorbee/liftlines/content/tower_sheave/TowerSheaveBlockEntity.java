@@ -1,6 +1,7 @@
 package com.blorbee.liftlines.content.tower_sheave;
 
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlockEntity;
+import com.blorbee.liftlines.compat.simulated.SimulatedHelper;
 import com.simibubi.create.foundation.blockEntity.SmartBlockEntity;
 import com.simibubi.create.foundation.blockEntity.behaviour.BlockEntityBehaviour;
 import net.minecraft.core.BlockPos;
@@ -16,6 +17,7 @@ import java.util.UUID;
 
 public class TowerSheaveBlockEntity extends SmartBlockEntity {
     @Nullable private BlockPos owner;
+    @Nullable private UUID ownerSubLevelId;
     @Nullable private UUID cableId;
 
     public TowerSheaveBlockEntity(BlockEntityType<?> type, BlockPos pos, BlockState state) {
@@ -35,6 +37,14 @@ public class TowerSheaveBlockEntity extends SmartBlockEntity {
         return owner;
     }
 
+    @Nullable
+    public CableWheelBlockEntity getOwnerWheel() {
+        if (level == null || owner == null)
+            return null;
+        CableWheelBlockEntity wheel = SimulatedHelper.findBlockEntity(level, ownerSubLevelId, owner, CableWheelBlockEntity.class);
+        return wheel != null && java.util.Objects.equals(ownerSubLevelId, SimulatedHelper.getContainingSubLevelId(wheel)) ? wheel : null;
+    }
+
     public boolean isAvailable() {
         return cableId == null;
     }
@@ -43,8 +53,9 @@ public class TowerSheaveBlockEntity extends SmartBlockEntity {
         return id != null && id.equals(cableId);
     }
 
-    public void claim(BlockPos wheel, UUID id) {
-        owner = wheel.immutable();
+    public void claim(CableWheelBlockEntity wheel, UUID id) {
+        owner = wheel.getBlockPos().immutable();
+        ownerSubLevelId = SimulatedHelper.getContainingSubLevelId(wheel);
         cableId = id;
         setChanged();
         sendData();
@@ -55,6 +66,7 @@ public class TowerSheaveBlockEntity extends SmartBlockEntity {
             return;
 
         owner = null;
+        ownerSubLevelId = null;
         cableId = null;
         setChanged();
         sendData();
@@ -63,14 +75,16 @@ public class TowerSheaveBlockEntity extends SmartBlockEntity {
     @Override
     public void tick() {
         super.tick();
-        if (level == null || level.isClientSide || owner == null || cableId == null || !level.isLoaded(owner))
+        if (level == null || level.isClientSide || owner == null || cableId == null)
+            return;
+        if (ownerSubLevelId == null && !level.isLoaded(owner))
             return;
 
-        if (
-            !(level.getBlockEntity(owner) instanceof CableWheelBlockEntity wheel)
-                || !belongsTo(wheel.getCableId())
-                || wheel.getSheaves().stream().noneMatch(pair -> pair.contains(worldPosition))
-        )
+        CableWheelBlockEntity wheel = getOwnerWheel();
+        if (ownerSubLevelId != null && wheel == null)
+            return;
+
+        if (wheel == null || !belongsTo(wheel.getCableId()) || wheel.getSheaves().stream().noneMatch(pair -> pair.contains(worldPosition)))
             release(cableId);
     }
 
@@ -79,6 +93,8 @@ public class TowerSheaveBlockEntity extends SmartBlockEntity {
         super.write(tag, registries, clientPacket);
         if (owner != null && cableId != null) {
             tag.putLong("CableOwner", owner.asLong());
+            if (ownerSubLevelId != null)
+                tag.putUUID("CableOwnerSubLevel", ownerSubLevelId);
             tag.putUUID("CableId", cableId);
         }
     }
@@ -87,6 +103,7 @@ public class TowerSheaveBlockEntity extends SmartBlockEntity {
     protected void read(CompoundTag tag, HolderLookup.Provider registries, boolean clientPacket) {
         super.read(tag, registries, clientPacket);
         owner = tag.contains("CableOwner") ? BlockPos.of(tag.getLong("CableOwner")) : null;
+        ownerSubLevelId = owner != null && tag.hasUUID("CableOwnerSubLevel") ? tag.getUUID("CableOwnerSubLevel") : null;
         cableId = tag.hasUUID("CableId") ? tag.getUUID("CableId") : null;
     }
 }

@@ -24,14 +24,13 @@ public final class CableShearing {
         if (level.getBlockEntity(pos) instanceof CableWheelBlockEntity candidate && candidate.isLinked()) {
             wheel = candidate;
         } else if (level.getBlockEntity(pos) instanceof TowerSheaveBlockEntity sheave && sheave.getOwner() != null) {
-            BlockPos owner = sheave.getOwner();
-            if (!level.isLoaded(owner)) {
+            CableWheelBlockEntity candidate = sheave.getOwnerWheel();
+            if (candidate == null) {
                 if (!level.isClientSide)
                     player.displayClientMessage(Component.translatable("liftlines.cable.error.wheel_unloaded").withStyle(ChatFormatting.RED), true);
                 return ItemInteractionResult.sidedSuccess(level.isClientSide);
             }
-
-            if (level.getBlockEntity(owner) instanceof CableWheelBlockEntity candidate && sheave.belongsTo(candidate.getCableId()))
+            if (sheave.belongsTo(candidate.getCableId()))
                 wheel = candidate;
         }
         if (wheel == null)

@@ -1,6 +1,8 @@
 package com.blorbee.liftlines.content.cable;
 
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlockEntity;
+import com.blorbee.liftlines.compat.simulated.SimulatedHelper;
+import net.minecraft.world.level.Level;
 import net.minecraft.core.BlockPos;
 import org.joml.Vector3d;
 import org.joml.Vector3dc;
@@ -18,6 +20,10 @@ public final class CablePath {
         for (int i = 1; i < points.size(); i++)
             total += points.get(i).distance(points.get(i - 1));
         length = total;
+    }
+
+    public static CablePath empty() {
+        return new CablePath(List.of());
     }
 
     public static CablePath create(BlockPos first, BlockPos second, List<Vector3d> left, List<Vector3d> right) {
@@ -55,6 +61,57 @@ public final class CablePath {
             loop.add(startArc.get(i));
 
         return new CablePath(loop);
+    }
+
+    public static CablePath createWorld(Level level, CableWheelBlockEntity first, CableWheelBlockEntity second,
+                                        List<CableRoute.Pair> sheaves, List<Vector3d> left, List<Vector3d> right, double radius) {
+        if (SimulatedHelper.getContainingSubLevel(first) == null && SimulatedHelper.getContainingSubLevel(second) == null
+            && sheaves.stream().allMatch(pair -> pair.subLevelId() == null))
+            return create(first.getBlockPos(), second.getBlockPos(), sheaves, left, right, radius);
+        if (left.size() < 2 || right.size() < 2)
+            return new CablePath(List.of());
+
+        Vector3d start = CableRoute.worldPosition(first, CableRoute.wheelCenter(first.getBlockPos()));
+        Vector3d end = CableRoute.worldPosition(second, CableRoute.wheelCenter(second.getBlockPos()));
+        Vector3d next = sheaves.isEmpty() ? end : CableRoute.worldPairCenter(level, sheaves.getFirst());
+        Vector3d previous = sheaves.isEmpty() ? start : CableRoute.worldPairCenter(level, sheaves.getLast());
+
+        Vector3d startAxis = CableRoute.worldDirection(first, new Vector3d(0, 1, 0));
+        Vector3d endAxis = CableRoute.worldDirection(second, new Vector3d(0, 1, 0));
+
+        Vector3d startForward = new Vector3d(next).sub(start);
+        startForward.fma(-startForward.dot(startAxis), startAxis).normalize();
+
+        Vector3d endForward = new Vector3d(end).sub(previous);
+        endForward.fma(-endForward.dot(endAxis), endAxis).normalize();
+
+        Vector3d startSide = new Vector3d(startForward).cross(startAxis).normalize();
+        Vector3d endSide = new Vector3d(endForward).cross(endAxis).normalize();
+
+        List<Vector3d> startArc = arc(start, startSide, startForward, -1, radius);
+        List<Vector3d> endArc = arc(end, endSide, endForward, 1, radius);
+        List<Vector3d> loop = new ArrayList<>();
+        loop.add(startArc.getFirst());
+
+        for (Vector3dc point : left)
+            loop.add(new Vector3d(point));
+        loop.addAll(endArc);
+
+        for (int i = right.size() - 1; i >= 0; i--)
+            loop.add(new Vector3d(right.get(i)));
+        for (int i = startArc.size() - 1; i >= 0; i--)
+            loop.add(startArc.get(i));
+
+        return new CablePath(loop);
+    }
+
+    private static List<Vector3d> arc(Vector3d center, Vector3d side, Vector3d forward, int outward, double radius) {
+        List<Vector3d> result = new ArrayList<>();
+        for (int i = 0; i <= 16; i++) {
+            double angle = Math.PI * i / 16;
+            result.add(new Vector3d(center).fma(radius * Math.cos(angle), side).fma(outward * radius * Math.sin(angle), forward));
+        }
+        return result;
     }
 
     private static List<Vector3d> arc(BlockPos wheel, Vector3d side, Vector3d forward, int outward, double radius) {

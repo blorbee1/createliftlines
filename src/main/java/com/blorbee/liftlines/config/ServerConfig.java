@@ -9,6 +9,10 @@ public class ServerConfig {
         .comment("Return the cable items at the overloaded span when a cable snaps. If false, snapping destroys them.")
         .define("dropCableOnSnap", false);
 
+    public static final ModConfigSpec.DoubleValue MAX_SUPPORT_MOVEMENT = BUILDER
+        .comment("Maximum permitted movement of a cable support relative to the owner wheel, in blocks.")
+        .defineInRange("maxCableSupportMovement", 1.0, 0.01, 64.0);
+
     public static final ModConfigSpec.IntValue MAX_IRON_CABLE_SPAN = BUILDER
         .comment("Maximum iron cable length in blocks between consecutive cable supports.")
         .defineInRange("maxCableSpanLength", 64, 1, 256);

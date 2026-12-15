@@ -1,6 +1,5 @@
 package com.blorbee.liftlines.compat.simulated;
 
-import com.blorbee.liftlines.util.SubLevelBlockEntityCollector;
 import dev.ryanhcode.sable.Sable;
 import dev.ryanhcode.sable.companion.math.Pose3d;
 import dev.ryanhcode.sable.sublevel.SubLevel;
@@ -19,24 +18,18 @@ public final class SimulatedHelper {
 
     @Nullable
     public static BlockEntity findBlockEntity(Level level, @Nullable UUID subLevelId, BlockPos pos) {
-        if (level != null && pos != null) {
-            if (subLevelId != null) {
-                SubLevel subLevel = SubLevelBlockEntityCollector.getSubLevel(level, subLevelId);
-                if (subLevel == null)
-                    return level.getBlockEntity(pos);
-
-                for (BlockEntity blockEntity : SubLevelBlockEntityCollector.getBlockEntities(subLevel)) {
-                    if (blockEntity != null && !blockEntity.isRemoved() && pos.equals(blockEntity.getBlockPos()))
-                        return blockEntity;
-                }
-
-                return level.getBlockEntity(pos);
-            } else {
-                return level.getBlockEntity(pos);
-            }
-        } else {
+        if (level == null || pos == null)
             return null;
+
+        if (subLevelId == null) {
+            BlockEntity blockEntity = level.getBlockEntity(pos);
+            return blockEntity != null && Sable.HELPER.getContaining(blockEntity) == null ? blockEntity : null;
         }
+
+        SubLevel subLevel = SubLevelBlockEntityCollector.getSubLevel(level, subLevelId);
+        if (subLevel == null)
+            return null;
+        return findBlockEntityInAccess(level, subLevel, pos);
     }
 
     @Nullable

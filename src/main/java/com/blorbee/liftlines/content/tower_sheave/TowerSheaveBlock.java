@@ -73,8 +73,8 @@ public class TowerSheaveBlock extends Block implements IBE<TowerSheaveBlockEntit
             if (!(level.getBlockEntity(pos.relative(direction)) instanceof TowerSheaveBlockEntity adjacent))
                 continue;
 
-            BlockPos owner = adjacent.getOwner();
-            if (owner != null && level.isLoaded(owner) && level.getBlockEntity(owner) instanceof CableWheelBlockEntity wheel && adjacent.belongsTo(wheel.getCableId()))
+            CableWheelBlockEntity wheel = adjacent.getOwnerWheel();
+            if (wheel != null && adjacent.belongsTo(wheel.getCableId()))
                 wheel.refreshSheaveRows();
         }
     }
@@ -87,12 +87,8 @@ public class TowerSheaveBlock extends Block implements IBE<TowerSheaveBlockEntit
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
         if (!level.isClientSide && !state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof TowerSheaveBlockEntity sheave) {
-            BlockPos owner = sheave.getOwner();
-            if (
-                owner != null && level.isLoaded(owner)
-                && level.getBlockEntity(owner) instanceof CableWheelBlockEntity wheel
-                && sheave.belongsTo(wheel.getCableId())
-            )
+            CableWheelBlockEntity wheel = sheave.getOwnerWheel();
+            if (wheel != null && sheave.belongsTo(wheel.getCableId()))
                 wheel.removeSheave(pos);
         }
         super.onRemove(state, level, pos, newState, moving);

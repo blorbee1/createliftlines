@@ -50,6 +50,16 @@ public final class CablePhysicsObject extends RopePhysicsObject {
         return points;
     }
 
+    public boolean setEndpoints(Vector3dc start, Vector3dc end) {
+        double distance = start.distance(end);
+        if (!start.isFinite() || !end.isFinite() || !Double.isFinite(distance) || distance < .001 || distance > 256)
+            return false;
+
+        this.start.set(start);
+        this.end.set(end);
+        return true;
+    }
+
     @Override
     public void onAddition(SubLevelPhysicsSystem physicsSystem) {
         active = true;

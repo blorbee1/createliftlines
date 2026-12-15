@@ -1,6 +1,14 @@
 package com.blorbee.liftlines.content.cable;
 
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlockEntity;
+import com.blorbee.liftlines.compat.simulated.SimulatedHelper;
+import dev.ryanhcode.sable.sublevel.SubLevel;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
+import javax.annotation.Nullable;
+import java.util.Optional;
+import java.util.UUID;
+import org.joml.Vector3d;
 import dev.ryanhcode.sable.Sable;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelPartBlock;
 import com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlock;
@@ -27,7 +35,7 @@ import java.util.List;
 public class CableItem extends Item {
     private static final String SELECTION = "LiftLinesWheel";
 
-    public record Selection(BlockPos first, List<BlockPos> sheaves) {}
+    public record Selection(BlockPos first, List<BlockPos> sheaves, @Nullable UUID firstSubLevelId, List<Optional<UUID>> sheaveSubLevels) {}
 
     private final CableStrength strength;
 
@@ -53,7 +61,15 @@ public class CableItem extends Item {
         for (long pos : route.getLongArray("sheaves"))
             sheaves.add(BlockPos.of(pos));
 
-        return new Selection(BlockPos.of(route.getLong("pos")), sheaves);
+        ListTag levels = route.getList("sheaveSubLevels", Tag.TAG_COMPOUND);
+        List<Optional<UUID>> sheaveSubLevels = new ArrayList<>();
+        for (int i = 0; i < sheaves.size(); i++) {
+            CompoundTag entry = i < levels.size() ? levels.getCompound(i) : new CompoundTag();
+            sheaveSubLevels.add(entry.hasUUID("id") ? Optional.of(entry.getUUID("id")) : Optional.empty());
+        }
+
+        return new Selection(BlockPos.of(route.getLong("pos")), sheaves,
+            route.hasUUID("firstSubLevel") ? route.getUUID("firstSubLevel") : null, List.copyOf(sheaveSubLevels));
     }
 
     @Override
@@ -87,13 +103,12 @@ public class CableItem extends Item {
         ItemStack stack = context.getItemInHand();
         Player player = context.getPlayer();
         Selection selected = selection(stack, level);
-        if (Sable.HELPER.getContaining(level, pos) != null) {
-            message(player, "liftlines.cable.error.sublevel_unsupported");
-            return InteractionResult.CONSUME;
-        }
+        SubLevel clickedSubLevel = Sable.HELPER.getContaining(level, pos);
+        UUID clickedSubLevelId = clickedSubLevel == null ? null : clickedSubLevel.getUniqueId();
 
         if (selected == null) {
-            if (!wheel || !(level.getBlockEntity(pos) instanceof CableWheelBlockEntity first) || first.isLinked()) {
+            CableWheelBlockEntity first = SimulatedHelper.findBlockEntity(level, clickedSubLevelId, pos, CableWheelBlockEntity.class);
+            if (!wheel || first == null || first.isLinked()) {
                 message(player, "liftlines.cable.select_first_wheel");
                 return InteractionResult.CONSUME;
             }
@@ -103,10 +118,20 @@ public class CableItem extends Item {
             return InteractionResult.CONSUME;
         }
 
-        if (!level.isLoaded(selected.first()) || !(level.getBlockEntity(selected.first()) instanceof CableWheelBlockEntity first) || first.isLinked()) {
+        CableWheelBlockEntity first = SimulatedHelper.findBlockEntity(level, selected.firstSubLevelId(), selected.first(), CableWheelBlockEntity.class);
+        if (first == null || first.isLinked()) {
             clearSelection(stack);
             message(player, "liftlines.cable.first_unavailable");
             return InteractionResult.CONSUME;
+        }
+
+        for (int i = 0; i < selected.sheaves().size(); i++) {
+            UUID subLevelId = selected.sheaveSubLevels().get(i).orElse(null);
+            if (SimulatedHelper.findBlockEntity(level, subLevelId, selected.sheaves().get(i),
+                com.blorbee.liftlines.content.tower_sheave.TowerSheaveBlockEntity.class) == null) {
+                message(player, "liftlines.cable.error.sheave_unavailable");
+                return InteractionResult.CONSUME;
+            }
         }
 
         if (sheave) {
@@ -131,11 +156,12 @@ public class CableItem extends Item {
             return InteractionResult.CONSUME;
         }
 
-        if (pos.equals(selected.first())) {
+        if (pos.equals(selected.first()) && java.util.Objects.equals(clickedSubLevelId, selected.firstSubLevelId())) {
             message(player, "liftlines.cable.error.same_wheel");
             return InteractionResult.CONSUME;
         }
-        if (!(level.getBlockEntity(pos) instanceof CableWheelBlockEntity second) || second.isLinked()) {
+        CableWheelBlockEntity second = SimulatedHelper.findBlockEntity(level, clickedSubLevelId, pos, CableWheelBlockEntity.class);
+        if (second == null || second.isLinked()) {
             message(player, "liftlines.cable.error.wheel_in_use");
             return InteractionResult.CONSUME;
         }
@@ -154,8 +180,10 @@ public class CableItem extends Item {
             return InteractionResult.CONSUME;
         }
 
+        Vector3d firstCenter = CableRoute.worldPosition(first, CableRoute.wheelCenter(first.getBlockPos()));
+        Vector3d secondCenter = CableRoute.worldPosition(second, CableRoute.wheelCenter(second.getBlockPos()));
         if (selected.sheaves().isEmpty() &&
-            Math.hypot(pos.getX() - selected.first().getX(), pos.getZ() - selected.first().getZ())
+            Math.hypot(secondCenter.x - firstCenter.x, secondCenter.z - firstCenter.z)
                 < first.getCableRadius() * 2 + CableWheelBlockEntity.GUIDE_LENGTH * 2) {
             message(player, "liftlines.cable.error.wheels_too_close");
             return InteractionResult.CONSUME;
@@ -164,7 +192,7 @@ public class CableItem extends Item {
         if (player == null)
             return InteractionResult.CONSUME;
 
-        int cost = CableRoute.cableCost(selected.first(), pos, validation.pairs(), first.getCableRadius());
+        int cost = CableRoute.cableCost(level, first, second, validation.pairs());
         boolean infinite = player.getAbilities().instabuild;
 
         if (!infinite && !ChainConveyorBlockEntity.getChainsFromInventory(player, stack, cost, true)) {
@@ -189,7 +217,21 @@ public class CableItem extends Item {
         CompoundTag route = new CompoundTag();
         route.putString("dimension", level.dimension().location().toString());
         route.putLong("pos", first.asLong());
+        SubLevel firstSubLevel = Sable.HELPER.getContaining(level, first);
+        if (firstSubLevel != null)
+            route.putUUID("firstSubLevel", firstSubLevel.getUniqueId());
+
         route.putLongArray("sheaves", sheaves.stream().mapToLong(BlockPos::asLong).toArray());
+        ListTag levels = new ListTag();
+        for (BlockPos sheave : sheaves) {
+            CompoundTag entry = new CompoundTag();
+            SubLevel subLevel = Sable.HELPER.getContaining(level, sheave);
+            if (subLevel != null)
+                entry.putUUID("id", subLevel.getUniqueId());
+            levels.add(entry);
+        }
+
+        route.put("sheaveSubLevels", levels);
         data.put(SELECTION, route);
         stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
     }
@@ -197,8 +239,10 @@ public class CableItem extends Item {
     private static void clearSelection(ItemStack stack) {
         CompoundTag data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).copyTag();
         data.remove(SELECTION);
-        if (data.isEmpty()) stack.remove(DataComponents.CUSTOM_DATA);
-        else stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
+        if (data.isEmpty())
+            stack.remove(DataComponents.CUSTOM_DATA);
+        else
+            stack.set(DataComponents.CUSTOM_DATA, CustomData.of(data));
     }
 
     private void message(Player player, String key) {

@@ -29,8 +29,8 @@ public class TowerSheaveRenderer extends SafeBlockEntityRenderer<TowerSheaveBloc
         double angle = 0;
         BlockPos ownerPos = sheave.getOwner();
 
-        if (ownerPos != null && sheave.getLevel().getBlockEntity(ownerPos) instanceof CableWheelBlockEntity owner
-            && owner.getLinkedPos() != null && sheave.belongsTo(owner.getCableId())) {
+        CableWheelBlockEntity owner = sheave.getOwnerWheel();
+        if (ownerPos != null && owner != null && owner.getLinkedPos() != null && sheave.belongsTo(owner.getCableId())) {
             Vector3d previous = CableRoute.wheelCenter(ownerPos);
             for (CableRoute.Pair pair : owner.getSheaves()) {
                 Vector3d forward = pair.center().sub(previous);

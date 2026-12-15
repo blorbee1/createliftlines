@@ -1,6 +1,7 @@
 package com.blorbee.liftlines.content.cable_wheel;
 
 import com.blorbee.liftlines.registry.CLLPartialModels;
+import com.blorbee.liftlines.compat.simulated.SimulatedHelper;
 import com.blorbee.liftlines.content.cable.CablePath;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
@@ -89,7 +90,7 @@ public class CableWheelRenderer extends KineticBlockEntityRenderer<CableWheelBlo
         double spacing = 1.0;
         double next = ((phase % spacing) + spacing) % spacing;
         double traversed = 0;
-        BlockPos owner = be.getBlockPos();
+        Vec3 owner = SimulatedHelper.toGlobalWorldPosition(be, Vec3.atLowerCornerOf(be.getBlockPos()));
 
         for (int i = 1; i < points.size(); i++) {
             Vector3d a = points.get(i - 1), b = points.get(i);
@@ -104,7 +105,7 @@ public class CableWheelRenderer extends KineticBlockEntityRenderer<CableWheelBlo
                 Vector3d pos = new Vector3d(a).fma(next - traversed, direction);
                 int light = LevelRenderer.getLightColor(be.getLevel(), BlockPos.containing(pos.x, pos.y, pos.z));
                 pose.pushPose();
-                pose.translate(pos.x - owner.getX(), pos.y - owner.getY(), pos.z - owner.getZ());
+                pose.translate(pos.x - owner.x, pos.y - owner.y, pos.z - owner.z);
                 pose.mulPose(rotation);
                 pose.translate(-0.5, -0.5, -0.5);
                 knot.light(light).renderInto(pose, vertices);
@@ -117,7 +118,7 @@ public class CableWheelRenderer extends KineticBlockEntityRenderer<CableWheelBlo
 
     private static void renderTexturedLoop(CableWheelBlockEntity be, PoseStack pose, VertexConsumer vertices, List<Vector3d> points, double phase) {
         TextureAtlasSprite sprite = CLLPartialModels.CABLE_SCROLL.getOriginal();
-        BlockPos owner = be.getBlockPos();
+        Vec3 owner = SimulatedHelper.toGlobalWorldPosition(be, Vec3.atLowerCornerOf(be.getBlockPos()));
         double distance = 0;
 
         for (int i = 1; i < points.size(); i++) {
@@ -137,8 +138,8 @@ public class CableWheelRenderer extends KineticBlockEntityRenderer<CableWheelBlo
                     v0 = 0;
 
                 double step = Math.min(length - local, 1 - v0);
-                Vector3d from = new Vector3d(start).fma(local, direction).sub(owner.getX(), owner.getY(), owner.getZ());
-                Vector3d to = new Vector3d(start).fma(local + step, direction).sub(owner.getX(), owner.getY(), owner.getZ());
+                Vector3d from = new Vector3d(start).fma(local, direction).sub(owner.x, owner.y, owner.z);
+                Vector3d to = new Vector3d(start).fma(local + step, direction).sub(owner.x, owner.y, owner.z);
                 Vector3d across = new Vector3d(direction.z, 0, -direction.x);
 
                 if (across.lengthSquared() < 0.0001)
