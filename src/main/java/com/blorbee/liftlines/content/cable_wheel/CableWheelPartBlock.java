@@ -1,26 +1,34 @@
 package com.blorbee.liftlines.content.cable_wheel;
 
 import com.blorbee.liftlines.content.cable.CableShearing;
-import net.minecraft.world.ItemInteractionResult;
-import net.minecraft.world.InteractionHand;
+import com.blorbee.liftlines.registry.CLLBlocks;
+import com.simibubi.create.AllBlocks;
+import com.simibubi.create.api.contraption.BlockMovementChecks.CheckResult;
 import com.simibubi.create.api.equipment.goggles.IProxyHoveringInformation;
 import com.simibubi.create.content.equipment.wrench.IWrenchable;
-import net.minecraft.world.InteractionResult;
-import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.client.particle.ParticleEngine;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.ItemInteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RenderShape;
+import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.IntegerProperty;
-import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.client.particle.ParticleEngine;
-import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.HitResult;
 import net.neoforged.neoforge.client.extensions.common.IClientBlockExtensions;
 
 public class CableWheelPartBlock extends Block implements IProxyHoveringInformation, IWrenchable {
@@ -29,7 +37,9 @@ public class CableWheelPartBlock extends Block implements IProxyHoveringInformat
 
     private final int offset;
 
-    public CableWheelPartBlock(Properties properties) { this(properties, 1); }
+    public CableWheelPartBlock(Properties properties) {
+        this(properties, 1);
+    }
 
     public CableWheelPartBlock(Properties properties, int offset) {
         super(properties);
@@ -47,13 +57,55 @@ public class CableWheelPartBlock extends Block implements IProxyHoveringInformat
         return pos.offset(offset - state.getValue(OFFSET_X), 0, offset - state.getValue(OFFSET_Z));
     }
 
+    public static CheckResult attachedToWheel(BlockState state, Level level, BlockPos pos, Direction direction) {
+        if (direction.getAxis().isVertical())
+            return CheckResult.PASS;
+        if (!(state.getBlock() instanceof CableWheelPartBlock) && !(state.getBlock() instanceof CableWheelBlock))
+            return CheckResult.PASS;
+
+        BlockPos center = state.getBlock() instanceof CableWheelBlock ? pos : getWheelPos(pos, state);
+        BlockPos neighbor = pos.relative(direction);
+        BlockState adjacent = level.getBlockState(neighbor);
+        if (adjacent.getBlock() instanceof CableWheelBlock && neighbor.equals(center))
+            return CheckResult.SUCCESS;
+        if (adjacent.getBlock() instanceof CableWheelPartBlock && getWheelPos(neighbor, adjacent).equals(center))
+            return CheckResult.SUCCESS;
+        return CheckResult.PASS;
+    }
+
+    @Override
+    public BlockState rotate(BlockState state, Rotation rotation) {
+        BlockPos relative = new BlockPos(state.getValue(OFFSET_X) - offset, 0, state.getValue(OFFSET_Z) - offset).rotate(rotation);
+        if (Math.abs(relative.getX()) > offset || Math.abs(relative.getZ()) > offset)
+            return state;
+        return state.setValue(OFFSET_X, relative.getX() + offset).setValue(OFFSET_Z, relative.getZ() + offset);
+    }
+
+    @Override
+    public BlockState updateShape(BlockState state, Direction direction, BlockState neighbor, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        if (!level.isClientSide() && direction.getAxis().isHorizontal())
+            level.scheduleTick(pos, this, 1);
+        return state;
+    }
+
+    @Override
+    public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        BlockPos center = getWheelPos(pos, state);
+        if (!level.isLoaded(center))
+            return;
+
+        if (!(level.getBlockState(center).getBlock() instanceof CableWheelBlock wheel) || !wheel.partAt(center, pos).equals(state))
+            level.removeBlock(pos, false);
+    }
+
     @Override
     public BlockPos getInformationSource(Level level, BlockPos pos, BlockState state) {
         BlockPos wheel = getWheelPos(pos, state);
         return level.getBlockState(wheel).getBlock() instanceof CableWheelBlock ? wheel : pos;
     }
 
-    @Override public RenderShape getRenderShape(BlockState state) {
+    @Override
+    public RenderShape getRenderShape(BlockState state) {
         return RenderShape.INVISIBLE;
     }
 
@@ -65,7 +117,8 @@ public class CableWheelPartBlock extends Block implements IProxyHoveringInformat
     public static class RenderProperties implements IClientBlockExtensions {
         @Override
         public boolean addDestroyEffects(BlockState state, Level level, BlockPos pos, ParticleEngine manager) {
-            manager.destroy(pos, Blocks.SPRUCE_PLANKS.defaultBlockState());
+            manager.destroy(pos, CLLBlocks.LARGE_CABLE_WHEEL_PART.has(state)
+                ? AllBlocks.INDUSTRIAL_IRON_BLOCK.getDefaultState() : Blocks.STRIPPED_SPRUCE_LOG.defaultBlockState());
             return true;
         }
 
@@ -114,17 +167,11 @@ public class CableWheelPartBlock extends Block implements IProxyHoveringInformat
 
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean moving) {
-        if (!level.isClientSide && !state.is(newState.getBlock())) {
+        if (!moving && !level.isClientSide && !state.is(newState.getBlock())) {
             BlockPos wheel = getWheelPos(pos, state);
-            if (level.getBlockState(wheel).getBlock() instanceof CableWheelBlock block) {
-                int radius = block.getFootprintRadius();
-                if (Math.abs(pos.getX() - wheel.getX()) <= radius && Math.abs(pos.getZ() - wheel.getZ()) <= radius)
-                    level.destroyBlock(wheel, true);
-            }
+            if (level.getBlockState(wheel).getBlock() instanceof CableWheelBlock block && block.partAt(wheel, pos).equals(state))
+                level.destroyBlock(wheel, true);
         }
         super.onRemove(state, level, pos, newState, moving);
     }
 }
-
-
-

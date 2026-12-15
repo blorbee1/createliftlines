@@ -167,11 +167,6 @@ public class CableScenes {
         line.connect();
         scene.idle(36);
 
-        scene.overlay().showText(75)
-            .attachKeyFrame()
-            .text("Lift the hook back to the cable and it will latch automatically")
-            .pointAt(cable)
-            .placeNearTarget();
         scene.idle(8);
         scene.world().moveSection(carriage, new Vec3(0, clearance, 0), 35);
         scene.idle(35);

@@ -6,6 +6,7 @@ import com.blorbee.liftlines.content.tower_sheave.TowerSheaveItem;
 import com.blorbee.liftlines.content.cable_grip.CableGripBlock;
 import com.blorbee.liftlines.content.cable_grip.CableGripItem;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelBlockItem;
+import com.simibubi.create.api.contraption.BlockMovementChecks;
 import com.simibubi.create.api.stress.BlockStressValues;
 import com.blorbee.liftlines.content.cable_wheel.CableWheelPartBlock;
 import net.minecraft.world.item.ItemDisplayContext;
@@ -29,10 +30,8 @@ public final class CLLBlocks {
             .initialProperties(SharedProperties::wooden)
             .properties(p -> p.noOcclusion().noLootTable())
             .blockstate((c, p) ->
-                p.getVariantBuilder(c.get()).forAllStates(state ->
-                    ConfiguredModel.builder()
-                        .modelFile(p.models().getExistingFile(p.mcLoc("block/air")))
-                        .build()))
+                p.simpleBlock(c.get(), p.models().getBuilder(c.getName())
+                    .texture("particle", p.mcLoc("block/stripped_spruce_log_top"))))
             .register();
 
     public static final BlockEntry<CableWheelPartBlock> LARGE_CABLE_WHEEL_PART =
@@ -40,8 +39,9 @@ public final class CLLBlocks {
             .clientExtension(() -> CableWheelPartBlock.RenderProperties::new)
             .initialProperties(SharedProperties::stone)
             .properties(p -> p.noOcclusion().noLootTable())
-            .blockstate((c, p) -> p.getVariantBuilder(c.get()).forAllStates(state ->
-                ConfiguredModel.builder().modelFile(p.models().getExistingFile(p.mcLoc("block/air"))).build()))
+            .blockstate((c, p) ->
+                p.simpleBlock(c.get(), p.models().getBuilder(c.getName())
+                    .texture("particle", "create:block/industrial_iron_block")))
             .register();
 
     public static final BlockEntry<CableWheelBlock> CABLE_WHEEL =
@@ -143,7 +143,9 @@ public final class CLLBlocks {
                         .transform(ItemDisplayContext.FIXED).translation(0, -2, 0).scale(0.5f).end().end()).build()
             .register();
 
-    public static void register() {}
+    public static void register() {
+        BlockMovementChecks.registerAttachedCheck(CableWheelPartBlock::attachedToWheel);
+    }
 }
 
 

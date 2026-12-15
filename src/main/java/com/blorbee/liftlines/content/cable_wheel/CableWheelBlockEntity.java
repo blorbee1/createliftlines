@@ -773,22 +773,14 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
             setChanged();
         }
 
-        if (linkedSubLevelId == null && !level.isLoaded(linkedPos)) {
+        if (!SimulatedHelper.isSupportLoaded(level, linkedSubLevelId, linkedPos)) {
             stopPhysics();
             return;
         }
 
         CableWheelBlockEntity other = resolveLinkedWheel();
-        if (other == null) {
-            if (linkedSubLevelId == null)
-                disconnect();
-            else
-                stopPhysics();
-            return;
-        }
-
-        if (!worldPosition.equals(other.linkedPos)
-            || !java.util.Objects.equals(SimulatedHelper.getContainingSubLevelId(this), other.linkedSubLevelId)) {
+        if (other == null || !worldPosition.equals(other.linkedPos) || !cableId.equals(other.cableId)
+            || !Objects.equals(SimulatedHelper.getContainingSubLevelId(this), other.linkedSubLevelId)) {
             disconnect();
             return;
         }
@@ -1177,14 +1169,19 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
         if (level == null || level.isClientSide)
             return;
 
-        BlockPos previous = linkedPos;
         CableWheelBlockEntity linkedWheel = resolveLinkedWheel();
-        if (previous != null && level instanceof ServerLevel server) {
+        if (linkedWheel != null && (!worldPosition.equals(linkedWheel.linkedPos) || !Objects.equals(cableId, linkedWheel.cableId)))
+            linkedWheel = null;
+
+        if (linkedPos != null && level instanceof ServerLevel server) {
+            if (cableId != null)
+                CableGripBlockEntity.detachFromCable(server, cableId);
+
             if (cableOwner) {
                 sendCableBreakParticles(server);
                 if (dropItems)
                     dropCable(server, dropPos, precisePosition);
-            } else if (linkedWheel != null && linkedWheel.ownsCable() && worldPosition.equals(linkedWheel.getLinkedPos())) {
+            } else if (linkedWheel != null && linkedWheel.ownsCable()) {
                 linkedWheel.sendCableBreakParticles(server);
                 if (dropItems)
                     linkedWheel.dropCable(server, dropPos, precisePosition);
@@ -1220,8 +1217,7 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
         setChanged();
         sendData();
 
-        if (linkedWheel != null && worldPosition.equals(linkedWheel.linkedPos)
-            && java.util.Objects.equals(SimulatedHelper.getContainingSubLevelId(this), linkedWheel.linkedSubLevelId)) {
+        if (linkedWheel != null) {
             CableWheelBlockEntity other = linkedWheel;
             other.detachKinetics();
             other.releaseSheaves();

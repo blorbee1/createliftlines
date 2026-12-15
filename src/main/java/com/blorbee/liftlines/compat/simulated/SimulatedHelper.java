@@ -16,6 +16,13 @@ import java.util.UUID;
 public final class SimulatedHelper {
     public record SolidHit(@Nullable SubLevel subLevel) {}
 
+    public static boolean isSupportLoaded(Level level, @Nullable UUID subLevelId, BlockPos pos) {
+        if (subLevelId == null)
+            return level.isLoaded(pos);
+        SubLevel subLevel = SubLevelBlockEntityCollector.getSubLevel(level, subLevelId);
+        return subLevel != null && !subLevel.isRemoved();
+    }
+
     @Nullable
     public static BlockEntity findBlockEntity(Level level, @Nullable UUID subLevelId, BlockPos pos) {
         if (level == null || pos == null)

@@ -24,6 +24,7 @@ import org.joml.Quaterniond;
 import org.joml.Vector3d;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 
@@ -111,17 +112,15 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
         }
         updateCollision(true);
 
-        if (wheelSubLevelId == null && !server.isLoaded(wheelPos))
+        if (!SimulatedHelper.isSupportLoaded(server, wheelSubLevelId, wheelPos))
             return;
 
         CableWheelBlockEntity wheel = SimulatedHelper.findBlockEntity(server, wheelSubLevelId, wheelPos, CableWheelBlockEntity.class);
-        if (wheelSubLevelId != null && (wheel == null || !wheelSubLevelId.equals(SimulatedHelper.getContainingSubLevelId(wheel))))
-            return;
-        if (wheel == null || !cableId.equals(wheel.getCableId())) {
-            detach();
+        if (wheel == null || !wheel.ownsCable() || !wheel.isLinked() || !cableId.equals(wheel.getCableId())) {
+            detach(subLevel);
             return;
         }
-        if (!wheel.hasActiveSpans() || wheel.getLinkedPos() == null)
+        if (!wheel.hasActiveSpans())
             return;
 
         CablePath path = wheel.getCablePath();
@@ -301,14 +300,42 @@ public class CableGripBlockEntity extends SmartBlockEntity implements BlockEntit
         constraintOrigin = null;
     }
 
-    public void detach() {
+    public static void detachFromCable(ServerLevel server, UUID id) {
+        ServerSubLevelContainer container = SubLevelContainer.getContainer(server);
+        if (container == null)
+            return;
+
+        List<CableGripBlockEntity> attached = new ArrayList<>();
+        for (ServerSubLevel subLevel : container.getAllSubLevels()) {
+            if (subLevel.isRemoved())
+                continue;
+
+            for (BlockEntitySubLevelActor actor : subLevel.getPlot().getBlockEntityActors())
+                if (actor instanceof CableGripBlockEntity grip && !grip.isRemoved() && id.equals(grip.cableId))
+                    attached.add(grip);
+
+            for (CableGripBlockEntity grip : attached)
+                grip.detach(subLevel);
+            attached.clear();
+        }
+    }
+
+    private void detach(ServerSubLevel subLevel) {
         clearConstraint();
         wheelPos = null;
         wheelSubLevelId = null;
         cableId = null;
+        hasTravelReference = false;
+        blocked = false;
         updateCollision(false);
         setChanged();
         sendData();
+
+        if (level instanceof ServerLevel server) {
+            ServerSubLevelContainer container = SubLevelContainer.getContainer(server);
+            if (container != null)
+                container.physicsSystem().getPipeline().wakeUp(subLevel);
+        }
     }
 
     @Override
