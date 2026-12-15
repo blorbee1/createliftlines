@@ -48,7 +48,14 @@ public class TowerSheaveRenderer extends SafeBlockEntityRenderer<TowerSheaveBloc
         }
 
         pose.pushPose();
-        pose.translate(.5, .75, .5);
+        pose.translate(.5, .5, .5);
+        int bearings = TowerSheaveBlock.bearings(sheave.getLevel(), sheave.getBlockPos(), axis);
+        int rotation = axis == Direction.Axis.X ? 0 : -90;
+        if ((bearings & 1) != 0)
+            renderBearing(state, pose, buffers, light, rotation);
+        if ((bearings & 2) != 0)
+            renderBearing(state, pose, buffers, light, rotation + 180);
+
         if (axis == Direction.Axis.Z)
             pose.mulPose(Axis.YP.rotationDegrees(90));
 
@@ -60,6 +67,14 @@ public class TowerSheaveRenderer extends SafeBlockEntityRenderer<TowerSheaveBloc
             CachedBuffers.partial(CLLPartialModels.TOWER_SHEAVE, state).light(light).renderInto(pose, buffers.getBuffer(RenderType.cutoutMipped()));
             pose.popPose();
         }
+        pose.popPose();
+    }
+
+    private void renderBearing(BlockState state, PoseStack pose, MultiBufferSource buffers, int light, int rotation) {
+        pose.pushPose();
+        pose.mulPose(Axis.YP.rotationDegrees(rotation));
+        pose.translate(-.5, -.5, -.5);
+        CachedBuffers.partial(CLLPartialModels.SHEAVE_BEARING, state).light(light).renderInto(pose, buffers.getBuffer(RenderType.cutoutMipped()));
         pose.popPose();
     }
 }

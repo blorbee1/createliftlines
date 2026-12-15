@@ -7,6 +7,9 @@ public final class CLLPartialModels {
     public static final PartialModel TOWER_SHEAVE =
         PartialModel.of(CreateLiftLines.path("block/tower_sheave/tower_sheave"));
 
+    public static final PartialModel SHEAVE_BEARING =
+        PartialModel.of(CreateLiftLines.path("block/tower_sheave/bearing"));
+
     public static final PartialModel CABLE_STRAND =
         PartialModel.of(CreateLiftLines.path("block/cable/strand"));
     public static final PartialModel CABLE_KNOT =

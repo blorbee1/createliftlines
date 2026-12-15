@@ -163,7 +163,7 @@ public final class CableRoute {
             pair = new Pair(pair.left(), pair.right(), 0, 0, 0, 0, List.of(), subLevelId);
             Pair discovered = discoverRows(level, pair, null);
 
-            Vector3d previous = new Vector3d(selected.getX() + .5, selected.getY() + 1.0, selected.getZ() + .5).sub(incoming);
+            Vector3d previous = sheaveCenter(selected).sub(incoming);
             Vector3d routeDirection = discovered.center().sub(previous);
             candidates.add(discovered);
             if (routeDirection.x * routeDirection.x + routeDirection.z * routeDirection.z > 1e-8 && aligned(discovered, routeDirection))
@@ -242,7 +242,7 @@ public final class CableRoute {
         Vector3d priorDirection = null;
         for (BlockPos selected : selections) {
             int spacing = (int) Math.round(radius(level, first) * 2);
-            Vector3d guess = new Vector3d(selected.getX() + .5, selected.getY() + 1.0, selected.getZ() + .5).sub(previous);
+            Vector3d guess = sheaveCenter(selected).sub(previous);
             Failure pairing = pairFailure(level, selected, spacing, guess);
             if (pairing != null)
                 return Validation.fail(pairing);
@@ -804,6 +804,6 @@ public final class CableRoute {
     }
 
     public static Vector3d sheaveCenter(BlockPos pos) {
-        return new Vector3d(pos.getX() + .5, pos.getY() + 1.0, pos.getZ() + .5);
+        return new Vector3d(pos.getX() + .5, pos.getY() + .75, pos.getZ() + .5);
     }
 }

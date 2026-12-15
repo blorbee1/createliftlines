@@ -23,6 +23,7 @@ import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
@@ -37,16 +38,41 @@ public class TowerSheaveBlock extends Block implements IBE<TowerSheaveBlockEntit
         return RenderShape.INVISIBLE;
     }
 
-    private static final VoxelShape X_SHAPE = Block.box(5, 8, 0, 11, 16, 16);
-    private static final VoxelShape Z_SHAPE = Block.box(0, 8, 5, 16, 16, 11);
+    private static final VoxelShape[] X_SHAPES = shapes(Direction.Axis.X);
+    private static final VoxelShape[] Z_SHAPES = shapes(Direction.Axis.Z);
+
+    private static VoxelShape[] shapes(Direction.Axis axis) {
+        boolean x = axis == Direction.Axis.X;
+        VoxelShape rollers = x ? box(5, 4, 0, 11, 12, 16) : box(0, 4, 5, 16, 12, 11);
+        VoxelShape negative = x ? box(0, 6, 2, 5, 10, 14) : box(2, 6, 0, 14, 10, 5);
+        VoxelShape positive = x ? box(11, 6, 2, 16, 10, 14) : box(2, 6, 11, 14, 10, 16);
+        return new VoxelShape[] {rollers, Shapes.or(rollers, negative), Shapes.or(rollers, positive),
+            Shapes.or(rollers, negative, positive)};
+    }
+
+    static int bearings(BlockGetter level, BlockPos pos, Direction.Axis axis) {
+        Direction side = axis == Direction.Axis.X ? Direction.EAST : Direction.SOUTH;
+        int mask = 0;
+        if (hasSupport(level, pos.relative(side.getOpposite())))
+            mask |= 1;
+        if (hasSupport(level, pos.relative(side)))
+            mask |= 2;
+        return mask;
+    }
+
+    private static boolean hasSupport(BlockGetter level, BlockPos pos) {
+        BlockState state = level.getBlockState(pos);
+        return !state.isAir() && !state.canBeReplaced();
+    }
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return state.getValue(AXIS) == Direction.Axis.X ? X_SHAPE : Z_SHAPE;
+        Direction.Axis axis = state.getValue(AXIS);
+        return (axis == Direction.Axis.X ? X_SHAPES : Z_SHAPES)[bearings(level, pos, axis)];
     }
 
     public TowerSheaveBlock(Properties properties) {
-        super(properties);
+        super(properties.dynamicShape());
         registerDefaultState(stateDefinition.any().setValue(AXIS, Direction.Axis.X));
     }
 
@@ -59,7 +85,7 @@ public class TowerSheaveBlock extends Block implements IBE<TowerSheaveBlockEntit
     public BlockState getStateForPlacement(BlockPlaceContext context) {
         Direction.Axis axle = context.getClickedFace().getAxis();
         if (axle.isVertical())
-            axle = context.getHorizontalDirection().getClockWise().getAxis();
+            axle = context.getHorizontalDirection().getAxis();
         return defaultBlockState().setValue(AXIS, axle);
     }
 
