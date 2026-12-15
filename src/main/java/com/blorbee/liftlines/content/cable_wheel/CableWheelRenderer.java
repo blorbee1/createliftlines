@@ -5,6 +5,8 @@ import com.blorbee.liftlines.compat.simulated.SimulatedHelper;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.simibubi.create.content.kinetics.base.KineticBlockEntityRenderer;
+import dev.engine_room.flywheel.lib.model.baked.PartialModel;
+import net.neoforged.neoforge.client.model.data.ModelData;
 import net.createmod.catnip.render.CachedBuffers;
 import net.createmod.catnip.render.SuperByteBuffer;
 import net.minecraft.client.renderer.LevelRenderer;
@@ -61,12 +63,19 @@ public class CableWheelRenderer extends KineticBlockEntityRenderer<CableWheelBlo
             return;
 
         VertexConsumer vertices = buffer.getBuffer(RenderType.cutout());
-        SuperByteBuffer knot = CachedBuffers.partialFacing(CLLPartialModels.CABLE_KNOT, state, Direction.NORTH);
+        PartialModel knotModel = switch (be.getCableStrength()) {
+            case IRON -> CLLPartialModels.CABLE_KNOT;
+            case REINFORCED -> CLLPartialModels.REINFORCED_KNOT;
+            case FLEXIBLE -> CLLPartialModels.FLEXIBLE_KNOT;
+        };
+
+        SuperByteBuffer knot = CachedBuffers.partialFacing(knotModel, state, Direction.NORTH);
+        TextureAtlasSprite sprite = knotModel.get().getParticleIcon(ModelData.EMPTY);
         double phase = be.getCablePhase() + (be.isCableBlocked() ? 0 : partialTicks * be.getSpeed() * Math.PI / 600 * be.getCableRadius());
 
         List<Vector3d> loop = be.createCablePath(left, right).points();
 
-        renderTexturedLoop(be, pose, vertices, loop, phase);
+        renderTexturedLoop(be, pose, vertices, loop, phase, sprite);
         renderMovingKnots(be, pose, vertices, knot, loop, phase);
     }
 
@@ -124,8 +133,7 @@ public class CableWheelRenderer extends KineticBlockEntityRenderer<CableWheelBlo
         }
     }
 
-    private static void renderTexturedLoop(CableWheelBlockEntity be, PoseStack pose, VertexConsumer vertices, List<Vector3d> points, double phase) {
-        TextureAtlasSprite sprite = CLLPartialModels.CABLE_SCROLL.getOriginal();
+    private static void renderTexturedLoop(CableWheelBlockEntity be, PoseStack pose, VertexConsumer vertices, List<Vector3d> points, double phase, TextureAtlasSprite sprite) {
         Vec3 owner = renderOrigin(be);
         double distance = 0;
 

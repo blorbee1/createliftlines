@@ -9,6 +9,7 @@ import net.createmod.ponder.api.PonderPalette;
 import net.createmod.ponder.api.scene.SceneBuildingUtil;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
@@ -40,6 +41,8 @@ record LiftLineScene(CreateSceneBuilder scene, SceneBuildingUtil util, BlockPos 
     }
 
     void select(BlockPos pos, ItemStack cable) {
+        String itemId = BuiltInRegistries.ITEM.getKey(cable.getItem()).toString();
+        scene.world().modifyBlockEntity(first, CableWheelBlockEntity.class, wheel -> wheel.setVirtualCableType(itemId));
         scene.overlay().showControls(util.vector().topOf(pos), Pointing.DOWN, 25)
             .rightClick().withItem(cable);
         scene.idle(6);

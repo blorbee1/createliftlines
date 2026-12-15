@@ -405,7 +405,18 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
         return createCablePath(leftPoints, rightPoints);
     }
 
+    public CableStrength getCableStrength() {
+        ResourceLocation type = ResourceLocation.tryParse(cableType);
+        return type != null && BuiltInRegistries.ITEM.get(type) instanceof CableItem cable
+            ? cable.getStrength() : CableStrength.IRON;
+    }
+
     // used for ponders
+    public void setVirtualCableType(String itemId) {
+        if (isVirtual())
+            cableType = itemId;
+    }
+
     public void setVirtualCable(@Nullable BlockPos other, boolean owner, List<CableRoute.Pair> route) {
         if (!isVirtual())
             return;
@@ -986,9 +997,7 @@ public class CableWheelBlockEntity extends GeneratingKineticBlockEntity {
 
     private List<Vector3d> updateSpans(List<CablePhysicsObject> spans, List<CableLoadDeflection> deflections, List<CableLoadDeflection.Load> loads) {
         List<Vector3d> points = new ArrayList<>();
-        ResourceLocation type = ResourceLocation.tryParse(cableType);
-        CableStrength strength = type != null && BuiltInRegistries.ITEM.get(type) instanceof CableItem cable
-            ? cable.getStrength() : CableStrength.IRON;
+        CableStrength strength = getCableStrength();
 
         Set<UUID> carriages = new HashSet<>();
         for (GripLoad load : gripLoads.values())

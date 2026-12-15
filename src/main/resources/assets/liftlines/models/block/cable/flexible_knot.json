@@ -1,0 +1,6 @@
+{
+    "parent": "liftlines:block/cable/knot",
+    "textures": {
+        "0": "liftlines:block/cable/flexible_cable"
+    }
+}
