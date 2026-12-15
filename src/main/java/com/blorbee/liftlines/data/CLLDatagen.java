@@ -1,6 +1,7 @@
 package com.blorbee.liftlines.data;
 
 import com.blorbee.liftlines.CreateLiftLines;
+import com.blorbee.liftlines.data.recipe.CraftingRecipes;
 import com.blorbee.liftlines.ponder.CLLPonderPlugin;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -17,6 +18,10 @@ public class CLLDatagen {
     public static void gatherData(GatherDataEvent event) {
         if (!event.getMods().contains(CreateLiftLines.MOD_ID))
             return;
+
+        REGISTRATE.addDataGenerator(ProviderType.RECIPE, provider -> {
+            CraftingRecipes.generate(provider);
+        });
 
         REGISTRATE.addDataGenerator(ProviderType.LANG, provider -> {
             JsonElement jsonElement = FilesHelper.loadJsonResource("assets/liftlines/lang/default/default.json");
